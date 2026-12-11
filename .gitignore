@@ -1,0 +1,58 @@
+# Dependency and build artifacts (per-service; language-specific)
+node_modules/
+dist/
+build/
+bin/
+obj/
+target/
+.next/
+*.log
+
+.nuxt/
+.output/
+
+# Python (reference-model tooling)
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Secrets and local environment
+.env
+*.env.local
+!.env.example
+
+# Local run artifacts, bundles, generated fixtures
+/artifacts/
+/run-bundles/
+src/initial-state/**/*.local
+
+# Generated protobuf (Dockerfiles run protoc)
+src/services/**/driverpb/
+src/services/**/locationpb/
+
+# Docker Compose local overrides
+docker-compose.override.yml
+
+# Docker CLI bits copied for Command centre fallback
+tools/command-centre/.docker-cli/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# iCloud Drive conflict copies ("filename 2.ext"), not project files
+* 2.*
+* 2
+
+# Manuscripts. The papers are drafted alongside the code but are not part of
+# the artefact; they carry their own build outputs and journal templates.
+/latex/
+
+# Command centre browser regression output
+tools/command-centre/test-results/
+tools/command-centre/playwright-report/

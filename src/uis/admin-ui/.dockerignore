@@ -1,0 +1,8 @@
+node_modules
+.nuxt
+.output
+*.log
+* 2.*
+* 2
+**/* 2.*
+**/* 2

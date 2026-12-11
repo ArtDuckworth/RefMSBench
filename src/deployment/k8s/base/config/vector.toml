@@ -1,0 +1,45 @@
+data_dir = "/var/lib/vector"
+
+[sources.k8s]
+type = "kubernetes_logs"
+self_node_name = "${VECTOR_SELF_NODE_NAME}"
+auto_partial_merge = true
+
+[transforms.catalog]
+type = "remap"
+inputs = ["k8s"]
+drop_on_error = true
+source = '''
+if !exists(.kubernetes.pod_namespace) || .kubernetes.pod_namespace != "refmsbench" {
+  abort
+}
+app = .kubernetes.pod_labels.app
+if app == "elasticsearch" || app == "kibana" || app == "grafana" || app == "vector" || app == "kibana-setup" || app == "prometheus" || app == "jaeger" || app == "otel-collector" {
+  abort
+}
+parsed, err = parse_json(.message)
+if err != null || !is_object(parsed) || !exists(parsed."service.name") {
+  abort
+}
+svc = to_string(parsed."service.name") ?? ""
+allowed = ["api-gateway", "identity-service", "passenger-service", "driver-service", "location-service", "fare-service", "ride-service", "matching-service", "payment-service", "notification-service", "promo-service"]
+if !includes(allowed, svc) {
+  abort
+}
+pod = .kubernetes.pod_name
+. = parsed
+.container_name = pod
+ts, err = parse_timestamp(.timestamp, format: "%+")
+if err == null {
+  .timestamp = ts
+}
+'''
+
+[sinks.elasticsearch]
+type = "elasticsearch"
+inputs = ["catalog"]
+endpoints = ["http://elasticsearch:9200"]
+mode = "bulk"
+bulk.index = "refmsbench-catalog"
+api_version = "v8"
+healthcheck.enabled = true

@@ -1,0 +1,162 @@
+asyncapi: 3.0.0
+info:
+  title: payment-service AsyncAPI
+  version: 0.1.0
+servers:
+  localRabbit:
+    host: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+channels:
+  payment.confirm.command:
+    address: payment.confirm.command
+    messages:
+      PaymentConfirmCommand:
+        $ref: "#/components/messages/PaymentConfirmCommand"
+  payment.result:
+    address: payment.result
+    messages:
+      PaymentResult:
+        $ref: "#/components/messages/PaymentResult"
+  payment.events:
+    address: payment.events
+    messages:
+      PaymentEvent:
+        $ref: "#/components/messages/PaymentEvent"
+operations:
+  receivePaymentConfirm:
+    action: receive
+    channel:
+      $ref: "#/channels/payment.confirm.command"
+  sendPaymentResult:
+    action: send
+    channel:
+      $ref: "#/channels/payment.result"
+  publishPaymentEvent:
+    action: send
+    channel:
+      $ref: "#/channels/payment.events"
+components:
+  messages:
+    PaymentConfirmCommand:
+      headers:
+        $ref: "#/components/schemas/CommandHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, passengerId, authorizationId, amountCents, currency]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          passengerId:
+            type: string
+          authorizationId:
+            type: string
+          amountCents:
+            type: integer
+            minimum: 0
+          currency:
+            type: string
+            pattern: "^[A-Z]{3}$"
+      examples:
+        - name: paymentConfirmCommandExample
+          payload:
+            commandId: cmd_pay_1001
+            rideId: ride_1001
+            passengerId: psg_1001
+            authorizationId: auth_1001
+            amountCents: 2450
+            currency: USD
+    PaymentResult:
+      headers:
+        $ref: "#/components/schemas/CommandResponseHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, status]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          status:
+            type: string
+            enum: [confirmed, failed]
+      examples:
+        - name: paymentResultExample
+          payload:
+            commandId: cmd_pay_1001
+            rideId: ride_1001
+            status: confirmed
+    PaymentEvent:
+      headers:
+        $ref: "#/components/schemas/EventHeaders"
+      payload:
+        type: object
+        required: [eventId, passengerId, authorizationId, eventType]
+        properties:
+          eventId:
+            type: string
+          rideId:
+            type: string
+          passengerId:
+            type: string
+          authorizationId:
+            type: string
+          fareEstimateId:
+            type: string
+          eventType:
+            type: string
+            enum: [payment.authorized, payment.confirmed, payment.failed]
+        additionalProperties: false
+      examples:
+        - name: paymentConfirmedEventExample
+          payload:
+            eventId: evt_payment_1001
+            rideId: ride_1001
+            passengerId: psg_1001
+            authorizationId: auth_1001
+            eventType: payment.confirmed
+  schemas:
+    CommandHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, command_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        command_id:
+          type: string
+    CommandResponseHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, command_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        command_id:
+          type: string
+    EventHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, event_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        event_id:
+          type: string

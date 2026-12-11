@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RefMSBench Run Manifest",
+  "type": "object",
+  "required": [
+    "runId", "scenarioId", "topologyVersion", "workloadVersion", "domainStartAt", "inputProfile",
+    "seed", "samplingMode", "startedAt", "endedAt", "benchmarkVersion", "evaluatorVersion",
+    "groundTruthBlinded", "fixtureVersion", "runStatus", "invalidReasons", "artifacts"
+  ],
+  "properties": {
+    "runId": { "type": "string", "minLength": 1 },
+    "scenarioId": { "type": "string", "pattern": "^S[0-9]{2}$" },
+    "topologyVersion": { "type": "string" },
+    "workloadVersion": { "type": "string" },
+    "domainStartAt": { "type": "string", "format": "date-time" },
+    "inputProfile": { "enum": ["static", "dynamic", "hybrid"] },
+    "seed": { "type": "integer", "minimum": 0 },
+    "samplingMode": { "enum": ["baseline", "degraded"] },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "endedAt": { "type": "string", "format": "date-time" },
+    "benchmarkVersion": { "type": "string" },
+    "evaluatorVersion": { "type": "string" },
+    "groundTruthBlinded": { "type": "boolean" },
+    "fixtureVersion": { "type": "string" },
+    "runStatus": { "enum": ["valid", "invalid"] },
+    "invalidReasons": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["kind", "path", "mediaType", "sha256"],
+        "properties": {
+          "kind": {
+            "enum": ["source", "contracts", "deployment", "configuration", "image-lock",
+                     "workload", "logs", "metrics", "traces", "score-report"]
+          },
+          "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$" },
+          "mediaType": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "executionMode": { "enum": ["quick", "full"] }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "runStatus": { "const": "valid" }
+        }
+      },
+      "then": {
+        "properties": {
+          "invalidReasons": { "maxItems": 0 },
+          "groundTruthBlinded": { "const": true }
+        }
+      },
+      "else": {
+        "properties": {
+          "invalidReasons": { "minItems": 1 }
+        }
+      }
+    }
+  ],
+  "additionalProperties": false
+}

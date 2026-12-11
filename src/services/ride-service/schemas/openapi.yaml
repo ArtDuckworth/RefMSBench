@@ -1,0 +1,324 @@
+openapi: 3.1.0
+info:
+  title: ride-service REST API
+  version: 0.1.0
+paths:
+  /rides:
+    post:
+      operationId: createRide
+      summary: Create a ride from a fare estimate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRideRequest"
+            example:
+              passengerId: psg_1001
+              fareEstimateId: fare_1001
+              paymentMethodId: pm_1001
+              pickup:
+                latitude: 50.4501
+                longitude: 30.5234
+              destination:
+                latitude: 50.5126
+                longitude: 30.5853
+      responses:
+        "201":
+          description: Ride created in requested state. Matching runs asynchronously through match.request.command.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                status: requested
+                paymentStatus: not_started
+        "409":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}:
+    get:
+      operationId: getRide
+      summary: Read ride state.
+      parameters:
+        - $ref: "#/components/parameters/RideId"
+      responses:
+        "200":
+          description: Ride state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                driverId: drv_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                status: accepted
+                paymentStatus: not_started
+        "404":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}/start:
+    patch:
+      operationId: startRide
+      summary: Start an accepted ride.
+      parameters:
+        - $ref: "#/components/parameters/RideId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartRideRequest"
+            example:
+              startedAt: "2026-07-12T12:10:00Z"
+      responses:
+        "200":
+          description: Ride started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                driverId: drv_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                status: started
+                paymentStatus: not_started
+        "409":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}/cancel:
+    patch:
+      operationId: cancelRide
+      summary: Cancel a ride that has not been completed.
+      parameters:
+        - $ref: "#/components/parameters/RideId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRideRequest"
+            example:
+              reason: rider_changed_plans
+      responses:
+        "200":
+          description: Ride cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                status: cancelled
+                paymentStatus: not_started
+        "409":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}/rating:
+    post:
+      operationId: rateRide
+      summary: Rate a completed ride.
+      parameters:
+        - $ref: "#/components/parameters/RideId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRideRatingRequest"
+            example:
+              passengerId: psg_1001
+              score: 5
+              comment: Great ride.
+      responses:
+        "201":
+          description: Ride rated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RideRating"
+              example:
+                ratingId: rate_1001
+                rideId: ride_1001
+                passengerId: psg_1001
+                score: 5
+                comment: Great ride.
+        "409":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}/complete:
+    patch:
+      operationId: completeRide
+      summary: Complete ride, synchronously authorize final payment, and request asynchronous confirmation.
+      parameters:
+        - $ref: "#/components/parameters/RideId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteRideRequest"
+            example:
+              completedAt: "2026-07-12T12:30:00Z"
+              distanceMeters: 8200
+      responses:
+        "200":
+          description: Ride completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                driverId: drv_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                paymentAuthorizationId: auth_1001
+                status: completed
+                paymentStatus: confirmation_pending
+        "409":
+          $ref: "#/components/responses/Error"
+components:
+  parameters:
+    RideId:
+      name: rideId
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    CreateRideRequest:
+      type: object
+      required: [passengerId, fareEstimateId, paymentMethodId, pickup, destination]
+      properties:
+        passengerId:
+          type: string
+        fareEstimateId:
+          type: string
+        paymentMethodId:
+          type: string
+        pickup:
+          $ref: "#/components/schemas/Coordinate"
+        destination:
+          $ref: "#/components/schemas/Coordinate"
+    CompleteRideRequest:
+      type: object
+      required: [completedAt, distanceMeters]
+      properties:
+        completedAt:
+          type: string
+          format: date-time
+        distanceMeters:
+          type: integer
+          minimum: 1
+    StartRideRequest:
+      type: object
+      required: [startedAt]
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+    CancelRideRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+    CreateRideRatingRequest:
+      type: object
+      required: [passengerId, score]
+      properties:
+        passengerId:
+          type: string
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+    RideRating:
+      type: object
+      required: [ratingId, rideId, passengerId, score]
+      properties:
+        ratingId:
+          type: string
+        rideId:
+          type: string
+        passengerId:
+          type: string
+        score:
+          type: integer
+        comment:
+          type: string
+    Coordinate:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: number
+          minimum: 50.213
+          maximum: 50.591
+          description: WGS84 latitude inside Kyiv city (see src/initial-state/geography-kyiv.json).
+        longitude:
+          type: number
+          minimum: 30.236
+          maximum: 30.826
+          description: WGS84 longitude inside Kyiv city.
+    Ride:
+      type: object
+      required: [rideId, passengerId, fareEstimateId, paymentMethodId, status, paymentStatus]
+      properties:
+        rideId:
+          type: string
+        passengerId:
+          type: string
+        driverId:
+          type: string
+        fareEstimateId:
+          type: string
+        paymentMethodId:
+          type: string
+        paymentAuthorizationId:
+          type: string
+        status:
+          type: string
+          enum: [requested, accepted, started, completed, cancelled, matching_failed]
+        paymentStatus:
+          type: string
+          enum: [not_started, confirmation_pending, confirmed, failed]
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            correlationId:
+              type: string
+  responses:
+    Error:
+      description: Error response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package refmsbench.location.v1;
+option go_package = "github.com/refmsbench/matching-service/locationpb";
+
+service LocationService {
+  rpc FindNearbyDrivers(FindNearbyDriversRequest) returns (FindNearbyDriversResponse);
+}
+
+message FindNearbyDriversRequest {
+  double latitude = 1;
+  double longitude = 2;
+  double radius_meters = 3;
+  int32 limit = 4;
+}
+
+message FindNearbyDriversResponse {
+  repeated NearbyDriver drivers = 1;
+}
+
+message NearbyDriver {
+  string driver_id = 1;
+  double latitude = 2;
+  double longitude = 3;
+  double distance_meters = 4;
+  int64 last_seen_epoch_ms = 5;
+}

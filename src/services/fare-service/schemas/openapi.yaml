@@ -1,0 +1,131 @@
+openapi: 3.1.0
+info:
+  title: fare-service REST API
+  version: 0.1.0
+paths:
+  /fare-estimates:
+    post:
+      operationId: createFareEstimate
+      summary: Create a fare estimate for a pickup and destination.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFareEstimateRequest"
+            example:
+              passengerId: psg_1001
+              pickup:
+                latitude: 50.4501
+                longitude: 30.5234
+              destination:
+                latitude: 50.5126
+                longitude: 30.5853
+      responses:
+        "201":
+          description: Fare estimate created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FareEstimate"
+              example:
+                fareEstimateId: fare_1001
+                passengerId: psg_1001
+                amountCents: 2450
+                currency: USD
+                estimatedEtaSeconds: 540
+                expiresAt: "2026-07-12T12:05:00Z"
+        "400":
+          $ref: "#/components/responses/Error"
+  /fare-estimates/{fareEstimateId}:
+    get:
+      operationId: getFareEstimate
+      summary: Read a fare estimate.
+      parameters:
+        - name: fareEstimateId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Fare estimate.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FareEstimate"
+              example:
+                fareEstimateId: fare_1001
+                passengerId: psg_1001
+                amountCents: 2450
+                currency: USD
+                estimatedEtaSeconds: 540
+                expiresAt: "2026-07-12T12:05:00Z"
+        "404":
+          $ref: "#/components/responses/Error"
+components:
+  schemas:
+    CreateFareEstimateRequest:
+      type: object
+      required: [passengerId, pickup, destination]
+      properties:
+        passengerId:
+          type: string
+        pickup:
+          $ref: "#/components/schemas/Coordinate"
+        destination:
+          $ref: "#/components/schemas/Coordinate"
+    Coordinate:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: number
+          minimum: 50.213
+          maximum: 50.591
+          description: WGS84 latitude inside Kyiv city (see src/initial-state/geography-kyiv.json).
+        longitude:
+          type: number
+          minimum: 30.236
+          maximum: 30.826
+          description: WGS84 longitude inside Kyiv city.
+    FareEstimate:
+      type: object
+      required: [fareEstimateId, passengerId, amountCents, currency, estimatedEtaSeconds, expiresAt]
+      properties:
+        fareEstimateId:
+          type: string
+        passengerId:
+          type: string
+        amountCents:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        estimatedEtaSeconds:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            correlationId:
+              type: string
+  responses:
+    Error:
+      description: Error response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

@@ -1,0 +1,95 @@
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (max-width: 1100px) {
+  .board {
+    overflow: auto;
+  }
+
+  .panel {
+    min-height: 280px;
+  }
+
+  .header-menu + .header-menu {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+/* Feedback is outside the panels so command failures remain visible on every tab. */
+@media (max-width: 700px) {
+  .shell {
+    height: auto;
+    min-height: 100%;
+  }
+  .board {
+    overflow: visible;
+    padding: 10px;
+  }
+  .stack-layout {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .panel,
+  .board > .view-panel {
+    height: auto;
+    min-height: 0;
+  }
+  .panel-body {
+    overflow: visible;
+  }
+  .job-panel .log {
+    height: 260px;
+    flex: none;
+  }
+  .top {
+    padding: 10px;
+    gap: 8px;
+  }
+  .shell > .pane-tabs {
+    padding: 0 4px;
+  }
+  .shell > .pane-tabs button {
+    padding: 9px 10px;
+  }
+  .link-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .login-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  code {
+    overflow-wrap: anywhere;
+  }
+  .view-toolbar .hint {
+    min-width: 0;
+  }
+  .wipe input {
+    min-width: 0;
+  }
+  .road {
+    flex-wrap: wrap;
+  }
+  .fleet-wrap {
+    overflow: auto;
+  }
+}
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .heat-cell,
+  .phase,
+  .pill {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: promo-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: promo-service
+  template:
+    metadata:
+      labels:
+        app: promo-service
+    spec:
+      containers:
+        - name: promo-service
+          image: refmsbench/promo-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: promo-service
+            - name: ADMIN_PORT
+              value: '9091'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8090'
+          ports:
+            - name: admin
+              containerPort: 9091
+            - name: http
+              containerPort: 8090
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9091
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9091
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: promo-service
+spec:
+  selector:
+    app: promo-service
+  ports:
+    - name: admin
+      port: 9091
+      targetPort: 9091
+    - name: http
+      port: 8090
+      targetPort: 8090

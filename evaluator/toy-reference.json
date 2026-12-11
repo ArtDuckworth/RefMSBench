@@ -1,0 +1,18 @@
+{
+  "version": "toy-v1",
+  "services": [
+    {
+      "name": "alpha"
+    },
+    {
+      "name": "beta"
+    }
+  ],
+  "edges": [
+    {
+      "source": "alpha",
+      "target": "beta",
+      "type": "rest"
+    }
+  ]
+}

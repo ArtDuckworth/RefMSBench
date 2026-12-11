@@ -1,0 +1,45 @@
+{
+  "index_patterns": ["refmsbench-catalog*"],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "subobjects": false,
+      "dynamic_templates": [
+        {
+          "strings_as_keywords": {
+            "match_mapping_type": "string",
+            "mapping": { "type": "keyword", "ignore_above": 1024 }
+          }
+        }
+      ],
+      "properties": {
+        "timestamp": { "type": "date" },
+        "service.name": { "type": "keyword" },
+        "level": { "type": "keyword" },
+        "message": {
+          "type": "text",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 1024 } }
+        },
+        "trace_id": { "type": "keyword" },
+        "span_id": { "type": "keyword" },
+        "correlation_id": { "type": "keyword" },
+        "run_id": { "type": "keyword" },
+        "scenario_id": { "type": "keyword" },
+        "operation": { "type": "keyword" },
+        "error.type": { "type": "keyword" },
+        "ride_id": { "type": "keyword" },
+        "driver_id": { "type": "keyword" },
+        "passenger_id": { "type": "keyword" },
+        "fare_estimate_id": { "type": "keyword" },
+        "payment_id": { "type": "keyword" },
+        "command_id": { "type": "keyword" },
+        "event_id": { "type": "keyword" },
+        "container_name": { "type": "keyword" }
+      }
+    }
+  }
+}

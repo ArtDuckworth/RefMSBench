@@ -1,0 +1,15 @@
+{
+  "name": "user-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --port 3101 --host 0.0.0.0",
+    "build": "nuxt generate",
+    "preview": "nuxt preview",
+    "test": "node --test ../shared/test/*.test.mjs"
+  },
+  "dependencies": {
+    "@refmsbench/ui-shared": "0.1.0"
+  }
+}

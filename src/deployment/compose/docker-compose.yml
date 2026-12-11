@@ -1,0 +1,684 @@
+x-postgres: &postgres
+  image: postgres:16.4
+  profiles: [infra]
+  environment: &postgres-env
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+  healthcheck: &postgres-health
+    interval: 5s
+    timeout: 5s
+    retries: 20
+  mem_limit: 128m
+  cpus: "0.5"
+
+x-mysql: &mysql
+  image: mysql:8.4
+  profiles: [infra]
+  command:
+    - --innodb-buffer-pool-size=64M
+    - --performance-schema=OFF
+    - --disable-log-bin
+  healthcheck:
+    test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pmysql", "--silent"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 20s
+  mem_limit: 256m
+  cpus: "0.2"
+
+x-ui-build: &ui-build
+  dockerfile: ../Dockerfile
+  additional_contexts:
+    ui-common: ../../uis
+  target: runtime
+  args:
+    NUXT_PUBLIC_GATEWAY_URL: ${NUXT_PUBLIC_GATEWAY_URL:-http://localhost:8080}
+    NUXT_PUBLIC_POLL_MS: ${NUXT_PUBLIC_POLL_MS:-2000}
+
+x-run-env: &run-env
+  RUN_ID: ${RUN_ID:-local}
+  SCENARIO_ID: ${SCENARIO_ID:-}
+  SCENARIO_SEED: ${SCENARIO_SEED:-}
+  DOMAIN_START_AT: ${DOMAIN_START_AT:-}
+  TOPOLOGY_VERSION: ${TOPOLOGY_VERSION:-v1}
+  WORKLOAD_VERSION: ${WORKLOAD_VERSION:-v1}
+  SAMPLING_MODE: ${SAMPLING_MODE:-baseline}
+  OFFER_ACCEPT_RATE: ${OFFER_ACCEPT_RATE:-1}
+  OFFER_DECLINE_RATE: ${OFFER_DECLINE_RATE:-0}
+  OFFER_TIMEOUT_RATE: ${OFFER_TIMEOUT_RATE:-0}
+  SIMULATION_SEED: ${SCENARIO_SEED:-}
+  OTEL_SEMCONV_STABILITY_OPT_IN: ${OTEL_SEMCONV_STABILITY_OPT_IN:-}
+
+x-redis: &redis
+  image: redis:7.2.5
+  profiles: [infra]
+  command: ["redis-server", "--appendonly", "yes"]
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+  mem_limit: 128m
+  cpus: "0.5"
+
+x-postgres-migration: &postgres-migration
+  image: postgres:16.4
+  profiles: [infra]
+  restart: "no"
+  environment:
+    PGPASSWORD: postgres
+  entrypoint: ["/bin/sh", "-c"]
+  mem_limit: 32m
+  cpus: "0.1"
+
+x-mysql-migration: &mysql-migration
+  image: mysql:8.4
+  profiles: [infra]
+  restart: "no"
+  environment:
+    MYSQL_PWD: mysql
+  entrypoint: ["/bin/sh", "-c"]
+  mem_limit: 64m
+  cpus: "0.1"
+
+x-domain: &domain
+  env_file: ../config/service.env
+  mem_limit: 256m
+  cpus: "0.2"
+
+x-ui: &ui
+  profiles: [uis]
+  mem_limit: 64m
+  cpus: "0.1"
+
+services:
+  postgres-identity:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: identity
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_identity_data:/var/lib/postgresql/data
+      - ../config/init-postgres.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      <<: *postgres-health
+      test: ["CMD-SHELL", "pg_isready -U postgres -d identity"]
+
+  mysql-passenger:
+    <<: *mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: mysql
+      MYSQL_DATABASE: passenger
+      MYSQL_USER: passenger
+      MYSQL_PASSWORD: passenger
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_passenger_data:/var/lib/mysql
+
+  mysql-driver:
+    <<: *mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: mysql
+      MYSQL_DATABASE: driver
+      MYSQL_USER: driver
+      MYSQL_PASSWORD: driver
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_driver_data:/var/lib/mysql
+
+  postgres-fare:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: fare
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres_fare_data:/var/lib/postgresql/data
+      - ../config/init-postgres.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      <<: *postgres-health
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fare"]
+
+  postgres-ride:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: ride
+    ports:
+      - "5436:5432"
+    volumes:
+      - postgres_ride_data:/var/lib/postgresql/data
+      - ../config/init-postgres.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      <<: *postgres-health
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ride"]
+
+  postgres-payment:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: payment
+    ports:
+      - "5437:5432"
+    volumes:
+      - postgres_payment_data:/var/lib/postgresql/data
+      - ../config/init-postgres.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      <<: *postgres-health
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payment"]
+
+  redis:
+    <<: *redis
+    volumes:
+      - redis_data:/data
+
+  redis-location:
+    <<: *redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_location_data:/data
+
+  redis-matching:
+    <<: *redis
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_matching_data:/data
+
+  mongo:
+    image: mongo:7.0.12
+    profiles: [infra]
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--eval",
+          "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }",
+        ]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+    mem_limit: 512m
+    cpus: "0.5"
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    profiles: [infra]
+    environment:
+      RABBITMQ_DEFAULT_USER: refmsbench
+      RABBITMQ_DEFAULT_PASS: refmsbench
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+      - ../config/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ../config/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
+    mem_limit: 512m
+    cpus: "0.5"
+
+  migrate-identity:
+    <<: *postgres-migration
+    volumes:
+      - ../../services/identity-service/migrations:/migrations:ro
+    depends_on:
+      postgres-identity:
+        condition: service_healthy
+    command:
+      - psql -h postgres-identity -U postgres -d identity --single-transaction -v ON_ERROR_STOP=1 -f /migrations/001-initial.sql
+
+  migrate-fare:
+    <<: *postgres-migration
+    volumes:
+      - ../../services/fare-service/migrations:/migrations:ro
+    depends_on:
+      postgres-fare:
+        condition: service_healthy
+    command:
+      - psql -h postgres-fare -U postgres -d fare --single-transaction -v ON_ERROR_STOP=1 -f /migrations/001-initial.sql
+
+  migrate-ride:
+    <<: *postgres-migration
+    volumes:
+      - ../../services/ride-service/migrations:/migrations:ro
+    depends_on:
+      postgres-ride:
+        condition: service_healthy
+    command:
+      - psql -h postgres-ride -U postgres -d ride --single-transaction -v ON_ERROR_STOP=1 -f /migrations/001-initial.sql
+
+  migrate-payment:
+    <<: *postgres-migration
+    volumes:
+      - ../../services/payment-service/migrations:/migrations:ro
+    depends_on:
+      postgres-payment:
+        condition: service_healthy
+    command:
+      - psql -h postgres-payment -U postgres -d payment --single-transaction -v ON_ERROR_STOP=1 -f /migrations/001-initial.sql
+
+  migrate-passenger:
+    <<: *mysql-migration
+    volumes:
+      - ../../services/passenger-service/migrations:/migrations:ro
+    depends_on:
+      mysql-passenger:
+        condition: service_healthy
+    command:
+      - mysql --protocol=TCP -h mysql-passenger -uroot passenger < /migrations/001-initial.sql
+
+  migrate-driver:
+    <<: *mysql-migration
+    volumes:
+      - ../../services/driver-service/migrations:/migrations:ro
+    depends_on:
+      mysql-driver:
+        condition: service_healthy
+    command:
+      - mysql --protocol=TCP -h mysql-driver -uroot driver < /migrations/001-initial.sql
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.58
+    profiles: [infra]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      # Finite in-memory retention: export each run before the next reset.
+      MEMORY_MAX_TRACES: "45000"
+      # Leave container headroom for query buffers and non-Go allocations.
+      GOMEMLIMIT: 900MiB
+      QUERY_MAX_CLOCK_SKEW_ADJUSTMENT: 0s
+    ports:
+      - "16686:16686"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:16686/ >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+    cpus: "0.5"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.105.0
+    profiles: [infra]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ../config/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "13133:13133"
+    depends_on:
+      jaeger:
+        condition: service_started
+    mem_limit: 512m
+    cpus: "0.5"
+
+  prometheus:
+    image: prom/prometheus:v2.53.1
+    profiles: [infra]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ../config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:9090/-/ready >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+    cpus: "0.5"
+
+  api-gateway:
+    <<: *domain
+    profiles: [full, slice-auth, slice-s01, slice-s02, slice-s03, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/api-gateway
+      target: runtime
+    image: refmsbench/api-gateway:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: api-gateway
+      ADMIN_PORT: "9080"
+      HTTP_PORT: "8080"
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      PASSENGER_SERVICE_URL: http://passenger-service:8082
+      DRIVER_SERVICE_URL: http://driver-service:8083
+      LOCATION_SERVICE_URL: http://location-service:8084
+      FARE_SERVICE_URL: http://fare-service:8085
+      RIDE_SERVICE_URL: http://ride-service:8086
+      PAYMENT_SERVICE_URL: http://payment-service:8088
+      NOTIFICATION_SERVICE_URL: http://notification-service:8089
+      CORS_ORIGINS: http://localhost:3101,http://localhost:3102,http://localhost:3103,http://127.0.0.1:3101,http://127.0.0.1:3102,http://127.0.0.1:3103
+      ADMIN_HEALTH_TARGETS: api-gateway=http://127.0.0.1:9080/healthz,identity-service=http://identity-service:9081/healthz,passenger-service=http://passenger-service:9082/healthz,driver-service=http://driver-service:9083/healthz,location-service=http://location-service:9084/healthz,fare-service=http://fare-service:9085/healthz,ride-service=http://ride-service:9086/healthz,matching-service=http://matching-service:9087/healthz,payment-service=http://payment-service:9088/healthz,notification-service=http://notification-service:9089/healthz
+    ports:
+      - "8080:8080"
+      - "9080:9080"
+    depends_on:
+      identity-service:
+        condition: service_started
+      otel-collector:
+        condition: service_started
+
+  identity-service:
+    <<: *domain
+    profiles: [full, slice-auth, slice-s01, slice-s02, slice-s03, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/identity-service
+      target: runtime
+    image: refmsbench/identity-service:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: identity-service
+      ADMIN_PORT: "9081"
+      HTTP_PORT: "8081"
+      DATABASE_URL: postgres://identity:identity@postgres-identity:5432/identity
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private.pem
+    volumes:
+      - ../config/keys/jwt-private.pem:/run/secrets/jwt-private.pem:ro
+    ports:
+      - "8081:8081"
+      - "9081:9081"
+    depends_on:
+      postgres-identity:
+        condition: service_healthy
+      migrate-identity:
+        condition: service_completed_successfully
+      otel-collector:
+        condition: service_started
+
+  passenger-service:
+    <<: *domain
+    profiles: [full, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/passenger-service
+      target: runtime
+    image: refmsbench/passenger-service:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: passenger-service
+      ADMIN_PORT: "9082"
+      HTTP_PORT: "8082"
+      DATABASE_URL: mysql://passenger:passenger@mysql-passenger:3306/passenger
+    ports:
+      - "8082:8082"
+      - "9082:9082"
+    depends_on:
+      mysql-passenger:
+        condition: service_healthy
+      migrate-passenger:
+        condition: service_completed_successfully
+      otel-collector:
+        condition: service_started
+
+  driver-service:
+    <<: *domain
+    profiles: [full, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/driver-service
+      target: runtime
+    image: refmsbench/driver-service:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: driver-service
+      ADMIN_PORT: "9083"
+      HTTP_PORT: "8083"
+      GRPC_PORT: "9183"
+      DATABASE_URL: mysql://driver:driver@mysql-driver:3306/driver
+    ports:
+      - "8083:8083"
+      - "9083:9083"
+      - "9183:9183"
+    depends_on:
+      mysql-driver:
+        condition: service_healthy
+      migrate-driver:
+        condition: service_completed_successfully
+      otel-collector:
+        condition: service_started
+
+  location-service:
+    <<: *domain
+    profiles: [full, slice-s03, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/location-service
+      target: runtime
+    image: refmsbench/location-service:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: location-service
+      ADMIN_PORT: "9084"
+      HTTP_PORT: "8084"
+      GRPC_PORT: "9184"
+      REDIS_URL: redis://redis-location:6379/0
+      REDIS_KEY_PREFIX: "geo:drivers:"
+    ports:
+      - "8084:8084"
+      - "9084:9084"
+      - "9184:9184"
+    depends_on:
+      redis-location:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  fare-service:
+    <<: *domain
+    profiles: [full, slice-s01, slice-s02, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/fare-service
+      target: runtime
+    image: refmsbench/fare-service:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: fare-service
+      ADMIN_PORT: "9085"
+      HTTP_PORT: "8085"
+      GRPC_PORT: "9185"
+      DATABASE_URL: postgres://fare:fare@postgres-fare:5432/fare
+      AMQP_URL: amqp://refmsbench:refmsbench@rabbitmq:5672/
+    ports:
+      - "8085:8085"
+      - "9085:9085"
+      - "9185:9185"
+    depends_on:
+      postgres-fare:
+        condition: service_healthy
+      migrate-fare:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  ride-service:
+    <<: *domain
+    profiles: [full, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/ride-service
+      target: runtime
+    image: refmsbench/ride-service:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: ride-service
+      ADMIN_PORT: "9086"
+      HTTP_PORT: "8086"
+      DATABASE_URL: postgres://ride:ride@postgres-ride:5432/ride
+      AMQP_URL: amqp://refmsbench:refmsbench@rabbitmq:5672/
+      FARE_SERVICE_GRPC_ADDRESS: fare-service:9185
+      PASSENGER_SERVICE_URL: http://passenger-service:8082
+      PAYMENT_SERVICE_URL: http://payment-service:8088
+    ports:
+      - "8086:8086"
+      - "9086:9086"
+    depends_on:
+      postgres-ride:
+        condition: service_healthy
+      migrate-ride:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      passenger-service:
+        condition: service_started
+      fare-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+        # Payment is optional in the matching slice.
+        required: false
+      otel-collector:
+        condition: service_started
+
+  matching-service:
+    <<: *domain
+    profiles: [full, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/matching-service
+      target: runtime
+    image: refmsbench/matching-service:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: matching-service
+      ADMIN_PORT: "9087"
+      REDIS_URL: redis://redis-matching:6379/0
+      REDIS_KEY_PREFIX: "lock:driver:"
+      AMQP_URL: amqp://refmsbench:refmsbench@rabbitmq:5672/
+      DRIVER_SERVICE_GRPC_ADDRESS: driver-service:9183
+      LOCATION_SERVICE_GRPC_ADDRESS: location-service:9184
+    ports:
+      - "9087:9087"
+    depends_on:
+      redis-matching:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      driver-service:
+        condition: service_started
+      location-service:
+        condition: service_started
+      otel-collector:
+        condition: service_started
+
+  payment-service:
+    <<: *domain
+    profiles: [full, slice-s02, slice-lifecycle]
+    build:
+      context: ../../services/payment-service
+      target: runtime
+    image: refmsbench/payment-service:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: payment-service
+      ADMIN_PORT: "9088"
+      HTTP_PORT: "8088"
+      DATABASE_URL: postgres://payment:payment@postgres-payment:5432/payment
+      FARE_SERVICE_GRPC_ADDRESS: fare-service:9185
+      AMQP_URL: amqp://refmsbench:refmsbench@rabbitmq:5672/
+    ports:
+      - "8088:8088"
+      - "9088:9088"
+    depends_on:
+      postgres-payment:
+        condition: service_healthy
+      migrate-payment:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  notification-service:
+    <<: *domain
+    profiles: [full, slice-s01, slice-s02, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/notification-service
+      target: runtime
+    image: refmsbench/notification-service:dev
+    environment:
+      <<: *run-env
+      SERVICE_NAME: notification-service
+      ADMIN_PORT: "9089"
+      HTTP_PORT: "8089"
+      MONGODB_URL: mongodb://mongo:27017/?replicaSet=rs0
+      AMQP_URL: amqp://refmsbench:refmsbench@rabbitmq:5672/
+      OFFER_MODE: ${OFFER_MODE:-simulated}
+    ports:
+      - "8089:8089"
+      - "9089:9089"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  user-ui:
+    <<: *ui
+    build:
+      <<: *ui-build
+      context: ../../uis/user-ui
+    image: refmsbench/user-ui:dev
+    ports:
+      - "3101:80"
+
+  driver-ui:
+    <<: *ui
+    build:
+      <<: *ui-build
+      context: ../../uis/driver-ui
+    image: refmsbench/driver-ui:dev
+    ports:
+      - "3102:80"
+
+  admin-ui:
+    <<: *ui
+    build:
+      <<: *ui-build
+      context: ../../uis/admin-ui
+    image: refmsbench/admin-ui:dev
+    ports:
+      - "3103:80"
+
+volumes:
+  postgres_identity_data:
+  mysql_passenger_data:
+  mysql_driver_data:
+  postgres_fare_data:
+  postgres_ride_data:
+  postgres_payment_data:
+  redis_data:
+  redis_location_data:
+  redis_matching_data:
+  mongo_data:
+  rabbitmq:
+  prometheus_data:
+
+networks:
+  default:
+    name: refmsbench

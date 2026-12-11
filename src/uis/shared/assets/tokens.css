@@ -1,0 +1,57 @@
+:root {
+  --bg: #0f1419;
+  --panel: #1b232c;
+  --ink: #f4f7fb;
+  --muted: #9aa8b5;
+  --accent: #3d9cf0;
+  --ok: #3dbe7f;
+  --danger: #ff9999;
+  --radius: 12px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+a { color: var(--accent); }
+.shell { max-width: 960px; margin: 0 auto; padding: 1.25rem; }
+.top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.role { color: var(--muted); }
+.panel { background: var(--panel); border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: 1rem; }
+.row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+label { display: flex; flex-direction: column; gap: 0.3rem; color: var(--muted); flex: 1; min-width: 12rem; }
+input, select, textarea {
+  background: #0f1419;
+  border: 1px solid #314050;
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+}
+button {
+  background: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+  color: #071018;
+  font-weight: 600;
+}
+button.secondary { background: #314050; color: var(--ink); }
+button.danger { background: #ad3030; color: #fff; }
+.status { color: var(--muted); white-space: pre-wrap; }
+.ok { color: var(--ok); }
+.err { color: var(--danger); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.4rem 0.35rem; border-bottom: 1px solid #314050; }
+h1, h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--panel); padding: 0.4rem; }
+
+button:disabled { cursor: wait; opacity: 0.65; }
+:focus-visible { outline: 3px solid #ffc857; outline-offset: 3px; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.panel, .shell { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) { .shell { padding: 0.75rem; } label { min-width: 0; flex-basis: 100%; } .top { flex-wrap: wrap; gap: 0.5rem; } }
+@media (forced-colors: active) { button, input { border: 1px solid ButtonText; } }

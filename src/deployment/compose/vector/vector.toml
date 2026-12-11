@@ -1,0 +1,36 @@
+[sources.docker]
+type = "docker_logs"
+docker_host = "unix:///var/run/docker.sock"
+include_labels = ["com.docker.compose.project=${COMPOSE_PROJECT_NAME}"]
+
+[transforms.catalog]
+type = "remap"
+inputs = ["docker"]
+drop_on_error = true
+source = '''
+parsed, err = parse_json(.message)
+if err != null || !is_object(parsed) || !exists(parsed."service.name") {
+  abort
+}
+svc = to_string(parsed."service.name") ?? ""
+allowed = ["api-gateway", "identity-service", "passenger-service", "driver-service", "location-service", "fare-service", "ride-service", "matching-service", "payment-service", "notification-service", "promo-service"]
+if !includes(allowed, svc) || svc != .label."com.docker.compose.service" {
+  abort
+}
+container = .container_name
+. = parsed
+.container_name = container
+ts, err = parse_timestamp(.timestamp, format: "%+")
+if err == null {
+  .timestamp = ts
+}
+'''
+
+[sinks.elasticsearch]
+type = "elasticsearch"
+inputs = ["catalog"]
+endpoints = ["http://elasticsearch:9200"]
+mode = "bulk"
+bulk.index = "refmsbench-catalog"
+api_version = "v8"
+healthcheck.enabled = true

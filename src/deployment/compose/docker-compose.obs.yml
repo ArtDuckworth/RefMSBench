@@ -1,0 +1,125 @@
+# Operator UIs (not topology nodes, not scored). Start with: make obs
+services:
+  grafana:
+    image: grafana/grafana:11.1.3
+    profiles: [obs]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/scenarios.json
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:3000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    mem_limit: 256m
+    cpus: "0.3"
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    profiles: [obs]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.license.self_generated.type: basic
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200 >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
+    mem_limit: 1g
+    cpus: "1.0"
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    profiles: [obs]
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      SERVER_HOST: 0.0.0.0
+      TELEMETRY_ENABLED: "false"
+      XPACK_SECURITY_ENABLED: "false"
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: refmsbench-obs-local-key-32chars
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5601/api/status | grep -q available"]
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 60s
+    mem_limit: 1g
+    cpus: "0.5"
+
+  elasticsearch-setup:
+    image: curlimages/curl:8.11.1
+    profiles: [obs]
+    restart: "no"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    volumes:
+      - ../observability/kibana:/kibana:ro
+    entrypoint: ["/bin/sh", "/kibana/bootstrap.sh", "template"]
+    mem_limit: 32m
+    cpus: "0.1"
+
+  vector:
+    image: timberio/vector:0.41.1-debian
+    profiles: [obs]
+    user: root
+    command: ["--config", "/etc/vector/vector.toml"]
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-refmsbench}
+    volumes:
+      - ./vector/vector.toml:/etc/vector/vector.toml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      elasticsearch-setup:
+        condition: service_completed_successfully
+    mem_limit: 256m
+    cpus: "0.3"
+
+  kibana-setup:
+    image: curlimages/curl:8.11.1
+    profiles: [obs]
+    restart: "no"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      kibana:
+        condition: service_healthy
+    volumes:
+      - ../observability/kibana:/kibana:ro
+    environment:
+      KIBANA_SETUP_LOOP: "0"
+    entrypoint: ["/bin/sh", "/kibana/bootstrap.sh", "import"]
+    mem_limit: 64m
+    cpus: "0.1"
+
+volumes:
+  grafana_data:
+  elasticsearch_data:

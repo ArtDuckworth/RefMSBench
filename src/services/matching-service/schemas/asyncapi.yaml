@@ -1,0 +1,266 @@
+asyncapi: 3.0.0
+info:
+  title: matching-service AsyncAPI
+  version: 0.1.0
+servers:
+  localRabbit:
+    host: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+channels:
+  match.request.command:
+    address: match.request.command
+    messages:
+      MatchRequestCommand:
+        $ref: "#/components/messages/MatchRequestCommand"
+  match.result:
+    address: match.result
+    messages:
+      MatchResult:
+        $ref: "#/components/messages/MatchResult"
+  driver.offer.command:
+    address: driver.offer.command
+    messages:
+      DriverOfferCommand:
+        $ref: "#/components/messages/DriverOfferCommand"
+  driver.offer.result:
+    address: driver.offer.result
+    messages:
+      DriverOfferResult:
+        $ref: "#/components/messages/DriverOfferResult"
+  driver.assignment:
+    address: driver.assignment
+    messages:
+      DriverAssignmentEvent:
+        $ref: "#/components/messages/DriverAssignmentEvent"
+  ride.lifecycle:
+    address: ride.lifecycle
+    messages:
+      RideLifecycleEvent:
+        $ref: "#/components/messages/RideLifecycleEvent"
+operations:
+  receiveMatchRequest:
+    action: receive
+    channel:
+      $ref: "#/channels/match.request.command"
+  sendMatchResult:
+    action: send
+    channel:
+      $ref: "#/channels/match.result"
+  sendDriverOffer:
+    action: send
+    channel:
+      $ref: "#/channels/driver.offer.command"
+  receiveDriverOfferResult:
+    action: receive
+    channel:
+      $ref: "#/channels/driver.offer.result"
+  publishDriverAssignment:
+    action: send
+    channel:
+      $ref: "#/channels/driver.assignment"
+  consumeRideLifecycle:
+    action: receive
+    channel:
+      $ref: "#/channels/ride.lifecycle"
+components:
+  messages:
+    MatchRequestCommand:
+      headers:
+        $ref: "#/components/schemas/CommandHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, passengerId, pickupLatitude, pickupLongitude, searchRadiusMeters]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          passengerId:
+            type: string
+          pickupLatitude:
+            type: number
+          pickupLongitude:
+            type: number
+          searchRadiusMeters:
+            type: number
+      examples:
+        - name: matchRequestCommandExample
+          payload:
+            commandId: cmd_match_1001
+            rideId: ride_1001
+            passengerId: psg_1001
+            pickupLatitude: 50.4501
+            pickupLongitude: 30.5234
+            searchRadiusMeters: 3000
+    MatchResult:
+      headers:
+        $ref: "#/components/schemas/CommandResponseHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, status]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          driverId:
+            type: string
+          reservationId:
+            type: string
+          status:
+            type: string
+            enum: [matched, no_match]
+          reason:
+            type: string
+      examples:
+        - name: matchResultExample
+          payload:
+            commandId: cmd_match_1001
+            rideId: ride_1001
+            driverId: drv_1001
+            reservationId: rsv_1001
+            status: matched
+    DriverOfferCommand:
+      headers:
+        $ref: "#/components/schemas/CommandHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, driverId, expiresAt]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          driverId:
+            type: string
+          expiresAt:
+            type: string
+            format: date-time
+      examples:
+        - name: driverOfferCommandExample
+          payload:
+            commandId: cmd_offer_1001
+            rideId: ride_1001
+            driverId: drv_1001
+            expiresAt: "2026-07-12T12:02:00Z"
+    DriverOfferResult:
+      headers:
+        $ref: "#/components/schemas/CommandResponseHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, driverId, result]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          driverId:
+            type: string
+          result:
+            type: string
+            enum: [accepted, declined, timeout]
+      examples:
+        - name: driverOfferAcceptedExample
+          payload:
+            commandId: cmd_offer_1001
+            rideId: ride_1001
+            driverId: drv_1001
+            result: accepted
+    DriverAssignmentEvent:
+      headers:
+        $ref: "#/components/schemas/EventHeaders"
+      payload:
+        type: object
+        required: [eventId, rideId, driverId, eventType]
+        properties:
+          eventId:
+            type: string
+          rideId:
+            type: string
+          driverId:
+            type: string
+          eventType:
+            type: string
+            enum: [driver.reserved, driver.assigned]
+        additionalProperties: false
+      examples:
+        - name: driverAssignedEventExample
+          payload:
+            eventId: evt_driver_1001
+            rideId: ride_1001
+            driverId: drv_1001
+            eventType: driver.assigned
+    RideLifecycleEvent:
+      headers:
+        $ref: "#/components/schemas/EventHeaders"
+      payload:
+        type: object
+        required: [eventId, rideId, passengerId, eventType]
+        properties:
+          eventId:
+            type: string
+          rideId:
+            type: string
+          passengerId:
+            type: string
+          driverId:
+            type: string
+          reservationId:
+            type: string
+          eventType:
+            type: string
+            enum: [ride.requested, ride.accepted, ride.started, ride.completed, ride.cancelled, ride.rated]
+        additionalProperties: false
+      examples:
+        - name: rideCompletedEventExample
+          payload:
+            eventId: evt_ride_1001
+            rideId: ride_1001
+            passengerId: psg_1001
+            driverId: drv_1001
+            reservationId: rsv_1001
+            eventType: ride.completed
+  schemas:
+    CommandHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, command_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        command_id:
+          type: string
+    CommandResponseHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, command_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        command_id:
+          type: string
+    EventHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, event_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        event_id:
+          type: string

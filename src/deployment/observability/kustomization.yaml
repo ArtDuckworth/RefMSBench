@@ -1,0 +1,34 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: grafana-datasources
+    files:
+      - datasources.yml=grafana/provisioning/datasources/datasources.yml
+  - name: grafana-dashboard-provider
+    files:
+      - dashboards.yml=grafana/provisioning/dashboards/dashboards.yml
+  - name: grafana-dashboards
+    files:
+      - overview.json=grafana/dashboards/overview.json
+      - business.json=grafana/dashboards/business.json
+      - fleet.json=grafana/dashboards/fleet.json
+      - service.json=grafana/dashboards/service.json
+      - scenarios.json=grafana/dashboards/scenarios.json
+      - svc-api-gateway.json=grafana/dashboards/svc-api-gateway.json
+      - svc-identity-service.json=grafana/dashboards/svc-identity-service.json
+      - svc-passenger-service.json=grafana/dashboards/svc-passenger-service.json
+      - svc-driver-service.json=grafana/dashboards/svc-driver-service.json
+      - svc-location-service.json=grafana/dashboards/svc-location-service.json
+      - svc-fare-service.json=grafana/dashboards/svc-fare-service.json
+      - svc-ride-service.json=grafana/dashboards/svc-ride-service.json
+      - svc-matching-service.json=grafana/dashboards/svc-matching-service.json
+      - svc-payment-service.json=grafana/dashboards/svc-payment-service.json
+      - svc-notification-service.json=grafana/dashboards/svc-notification-service.json
+      - svc-promo-service.json=grafana/dashboards/svc-promo-service.json
+  - name: kibana-objects
+    files:
+      - index-template.json=kibana/index-template.json
+      - saved-objects.ndjson=kibana/saved-objects.ndjson
+      - bootstrap.sh=kibana/bootstrap.sh

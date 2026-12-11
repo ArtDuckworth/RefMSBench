@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "files": {
+    "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "README.md": "3a810082d1797374198c3dd7409815ff7b0535e65328d15db18250436cda9876",
+    "SCORING.md": "a728f80149580dac55cec3b1269260895940496dbb44d81caab764018f36534a",
+    "admit.py": "4154e3484597c5a2cd4c5082ec308fa1825fec01e937c630c23ffa98bd705443",
+    "evaluate.py": "f27368e0ef6e4a946f989b10474ff6c49cd0b11c5f5e79659d09fda4275384dc",
+    "recovered-topology.schema.json": "4bd7864a46990739c9e0a1fe82cd82b94365ca4d3f1f5e3a7e22c6f2fd449bb6",
+    "requirements.txt": "52c2ad6b120818918603d22a3c44ea20b027d7b1c5d595d021f1f65693d06d67",
+    "run-manifest.schema.json": "7567d6c3f067f5c902994cfe61d4caa14b695eeed0a76e39b7da149a82f98e8d",
+    "test_admission.py": "9982f3d17a22228649607c7005bf5e649e658291159d35c92382fb8e2cdbc666",
+    "test_scoring.py": "e36036fd76825a0f9c383fc54e716ffe9d7a02f8cd0de655a48b8addbe8db037",
+    "toy-recovered.json": "8b330e60316000a7c66fdd32e92d4a12dfbe27cfdd6c0e199c3d74ac86f82c59",
+    "toy-reference.json": "392cf8c7464fe5d318a32a15eb120fc52a951dc4dac58470f0b4631c071f0eaf",
+    "validate_run_bundle.py": "ec474d1eb70bfff6723c3c5b631cd82a7940c3da5090779e4747237e77a3dd35"
+  }
+}

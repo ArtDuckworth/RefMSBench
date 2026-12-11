@@ -1,0 +1,161 @@
+openapi: 3.1.0
+info:
+  title: identity-service API
+  version: 0.1.0
+paths:
+  /identities/register:
+    post:
+      operationId: registerIdentity
+      summary: Register a rider or driver identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterIdentityRequest"
+            example:
+              email: rider@example.com
+              password: correct-horse-battery
+              role: passenger
+      responses:
+        "201":
+          description: Identity registered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityAccount"
+              example:
+                userId: usr_1001
+                email: rider@example.com
+                role: passenger
+                status: active
+        "409":
+          $ref: "#/components/responses/Error"
+  /identities/login:
+    post:
+      operationId: loginIdentity
+      summary: Authenticate credentials and issue JWT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: rider@example.com
+              password: correct-horse-battery
+      responses:
+        "200":
+          description: JWT issued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+              example:
+                accessToken: eyJhbGciOi...
+                tokenType: Bearer
+                expiresInSeconds: 3600
+                user:
+                  userId: usr_1001
+                  email: rider@example.com
+                  role: passenger
+                  status: active
+        "401":
+          $ref: "#/components/responses/Error"
+  /identities/{userId}:
+    get:
+      operationId: getIdentity
+      summary: Read identity metadata.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Identity metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityAccount"
+              example:
+                userId: usr_1001
+                email: rider@example.com
+                role: passenger
+                status: active
+        "404":
+          $ref: "#/components/responses/Error"
+components:
+  schemas:
+    RegisterIdentityRequest:
+      type: object
+      required: [email, password, role]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+        role:
+          type: string
+          enum: [passenger, driver]
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    LoginResponse:
+      type: object
+      required: [accessToken, tokenType, expiresInSeconds, user]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          const: Bearer
+        expiresInSeconds:
+          type: integer
+        user:
+          $ref: "#/components/schemas/IdentityAccount"
+    IdentityAccount:
+      type: object
+      required: [userId, email, role, status]
+      properties:
+        userId:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [passenger, driver]
+        status:
+          type: string
+          enum: [active, disabled]
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            correlationId:
+              type: string
+  responses:
+    Error:
+      description: Error response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

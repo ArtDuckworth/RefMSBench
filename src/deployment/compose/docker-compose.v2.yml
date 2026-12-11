@@ -1,0 +1,40 @@
+services:
+  promo-service:
+    profiles: [full, slice-s01, slice-s02, slice-match, slice-lifecycle]
+    build:
+      context: ../../services/promo-service
+      target: runtime
+    image: refmsbench/promo-service:dev
+    env_file: ../config/service.env
+    environment:
+      SERVICE_NAME: promo-service
+      RUN_ID: ${RUN_ID:-local}
+      SCENARIO_ID: ${SCENARIO_ID:-}
+      SCENARIO_SEED: ${SCENARIO_SEED:-}
+      DOMAIN_START_AT: ${DOMAIN_START_AT:-}
+      TOPOLOGY_VERSION: ${TOPOLOGY_VERSION:-v1}
+      WORKLOAD_VERSION: ${WORKLOAD_VERSION:-v1}
+      SAMPLING_MODE: ${SAMPLING_MODE:-baseline}
+      OFFER_ACCEPT_RATE: ${OFFER_ACCEPT_RATE:-1}
+      OFFER_DECLINE_RATE: ${OFFER_DECLINE_RATE:-0}
+      OFFER_TIMEOUT_RATE: ${OFFER_TIMEOUT_RATE:-0}
+      SIMULATION_SEED: ${SCENARIO_SEED:-}
+      OTEL_SEMCONV_STABILITY_OPT_IN: ${OTEL_SEMCONV_STABILITY_OPT_IN:-}
+      ADMIN_PORT: "9091"
+      HTTP_PORT: "8090"
+    ports:
+      - "8090:8090"
+      - "9091:9091"
+    mem_limit: 256m
+    cpus: "0.2"
+
+  fare-service:
+    environment:
+      PROMO_SERVICE_URL: http://promo-service:8090
+    depends_on:
+      promo-service:
+        condition: service_started
+
+  api-gateway:
+    environment:
+      ADMIN_HEALTH_TARGETS: api-gateway=http://127.0.0.1:9080/healthz,identity-service=http://identity-service:9081/healthz,passenger-service=http://passenger-service:9082/healthz,driver-service=http://driver-service:9083/healthz,location-service=http://location-service:9084/healthz,fare-service=http://fare-service:9085/healthz,ride-service=http://ride-service:9086/healthz,matching-service=http://matching-service:9087/healthz,payment-service=http://payment-service:9088/healthz,notification-service=http://notification-service:9089/healthz,promo-service=http://promo-service:9091/healthz

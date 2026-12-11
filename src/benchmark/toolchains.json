@@ -1,0 +1,25 @@
+{
+  "version": "v1",
+  "verifiedAt": "2026-07-22",
+  "toolchains": {
+    "node": {
+      "version": "24.18.0",
+      "channel": "LTS",
+      "source": "https://nodejs.org/en/about/previous-releases"
+    },
+    "dotnetSdk": {
+      "version": "10.0.302",
+      "runtimeVersion": "10.0.10",
+      "channel": "LTS",
+      "source": "https://dotnet.microsoft.com/en-us/download/dotnet/10.0"
+    },
+    "go": {
+      "version": "1.26.5",
+      "source": "https://go.dev/doc/devel/release"
+    },
+    "k6": {
+      "version": "1.7.1",
+      "source": "https://grafana.com/docs/k6/latest/release-notes/"
+    }
+  }
+}

@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package refmsbench.driver.v1;
+
+service DriverService {
+  rpc ReserveDriver(ReserveDriverRequest) returns (ReserveDriverResponse);
+  rpc StartDriverRide(StartDriverRideRequest) returns (StartDriverRideResponse);
+  rpc ReleaseDriver(ReleaseDriverRequest) returns (ReleaseDriverResponse);
+  rpc GetDriverAvailability(GetDriverAvailabilityRequest) returns (GetDriverAvailabilityResponse);
+}
+
+message ReserveDriverRequest {
+  string driver_id = 1;
+  string ride_id = 2;
+  string reservation_id = 3;
+}
+
+message ReserveDriverResponse {
+  bool reserved = 1;
+  string reason = 2;
+}
+
+message StartDriverRideRequest {
+  string driver_id = 1;
+  string ride_id = 2;
+  string reservation_id = 3;
+}
+
+message StartDriverRideResponse {
+  bool started = 1;
+  string reason = 2;
+}
+
+message ReleaseDriverRequest {
+  string driver_id = 1;
+  string reservation_id = 2;
+  string reason = 3;
+}
+
+message ReleaseDriverResponse {
+  bool released = 1;
+}
+
+message GetDriverAvailabilityRequest {
+  string driver_id = 1;
+}
+
+message GetDriverAvailabilityResponse {
+  string driver_id = 1;
+  string status = 2;
+}

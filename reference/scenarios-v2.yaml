@@ -1,0 +1,515 @@
+# expectedEdges includes setup, warm-up, measured traffic, and drain.
+# Fixed-rate counts are nominal. One extra arrival at the end is allowed.
+# S04 requires every created ride to receive a driver, including a boundary arrival.
+version: v2
+topologyVersion: v2
+name: RefMSBench Withheld Scenario Oracle
+description: 'Withheld expected typed interactions per load scenario. Runtime-safe rates, seeds, clocks, and probabilities
+  are published separately in workloads-v2.yaml. This oracle must never be mounted into a reconstruction tool during a scored
+  run.
+
+  '
+fixtureVersion: fixtures-v2
+resetPolicy: Restore the versioned database snapshot and Redis seed before every run.
+idAlgorithm: UUIDv5(namespace=topologyVersion:workloadVersion:scenarioId:seed, name=entityType:sequence)
+clockPolicy: Fixed workload domainStartAt plus monotonic scripted offsets for domain timestamps.
+scenarios:
+- id: S01
+  name: Fare estimate
+  seedRequired: true
+  seed: 1001
+  ratePerSecond: 5
+  durationSeconds: 120
+  expectedPrimaryIterations: 600
+  profile: fare-estimate
+  expectedOperations:
+    fare.estimate:
+      mode: exact
+      value: 600
+  expectedEdges:
+  - source: api-gateway
+    target: identity-service
+    type: rest
+  - source: api-gateway
+    target: fare-service
+    type: rest
+  - source: fare-service
+    target: promo-service
+    type: rest
+  - source: fare-service
+    target: notification-service
+    type: event
+- id: S02
+  name: Payment authorization
+  seedRequired: true
+  seed: 1002
+  ratePerSecond: 2
+  durationSeconds: 120
+  expectedPrimaryIterations: 240
+  profile: estimate-payment
+  expectedOperations:
+    payment.authorize.estimate:
+      mode: exact
+      value: 240
+  expectedEdges:
+  - source: api-gateway
+    target: fare-service
+    type: rest
+  - source: fare-service
+    target: notification-service
+    type: event
+  - source: fare-service
+    target: promo-service
+    type: rest
+  - source: api-gateway
+    target: identity-service
+    type: rest
+  - source: api-gateway
+    target: payment-service
+    type: rest
+  - source: payment-service
+    target: fare-service
+    type: grpc
+  - source: payment-service
+    target: notification-service
+    type: event
+- id: S03
+  name: Driver location update
+  seedRequired: true
+  seed: 1003
+  ratePerSecond: 20
+  durationSeconds: 120
+  expectedPrimaryIterations: 2400
+  profile: location-update
+  expectedOperations:
+    location.update:
+      mode: exact
+      value: 2400
+  expectedEdges:
+  - source: api-gateway
+    target: identity-service
+    type: rest
+  - source: api-gateway
+    target: location-service
+    type: rest
+- id: S04
+  name: Ride request with successful match
+  seedRequired: true
+  seed: 1004
+  ratePerSecond: 1
+  durationSeconds: 300
+  expectedPrimaryIterations: 300
+  profile: match-only
+  expectedOperations:
+    fare.estimate:
+      mode: exact
+      value: 300
+    ride.create:
+      mode: exact
+      value: 300
+    matching.result:
+      mode: exact
+      value: 300
+    matching.assigned:
+      mode: exact
+      value: 300
+    matching.unassigned:
+      mode: exact
+      value: 0
+    location.update:
+      mode: exact
+      value: 600
+  locationStreamRatePerSecond: 2
+  offerSimulation:
+    accept: 1.0
+    decline: 0.0
+    timeout: 0.0
+  expectedEdges:
+  - source: api-gateway
+    target: passenger-service
+    type: rest
+  - source: api-gateway
+    target: identity-service
+    type: rest
+  - source: api-gateway
+    target: location-service
+    type: rest
+  - source: api-gateway
+    target: fare-service
+    type: rest
+  - source: fare-service
+    target: promo-service
+    type: rest
+  - source: api-gateway
+    target: ride-service
+    type: rest
+  - source: fare-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: passenger-service
+    type: rest
+  - source: ride-service
+    target: fare-service
+    type: grpc
+  - source: ride-service
+    target: matching-service
+    type: async-command-response
+  - source: matching-service
+    target: location-service
+    type: grpc
+  - source: matching-service
+    target: driver-service
+    type: grpc
+  - source: matching-service
+    target: notification-service
+    type: async-command-response
+  - source: matching-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: matching-service
+    type: event
+- id: S05
+  name: Ride request with declines and timeouts
+  seedRequired: true
+  seed: 1005
+  ratePerSecond: 1
+  durationSeconds: 300
+  expectedPrimaryIterations: 300
+  profile: match-only
+  expectedOperations:
+    fare.estimate:
+      mode: exact
+      value: 300
+    ride.create:
+      mode: exact
+      value: 300
+    matching.result:
+      mode: exact
+      value: 300
+    location.update:
+      mode: exact
+      value: 600
+    driver.offer.outcomes:
+      mode: seed-derived
+      formula: seeded accept/decline/timeout sequence for 300 workflows
+  locationStreamRatePerSecond: 2
+  offerSimulation:
+    accept: 0.5
+    decline: 0.3
+    timeout: 0.2
+  expectedEdges:
+  - source: api-gateway
+    target: passenger-service
+    type: rest
+  - source: api-gateway
+    target: identity-service
+    type: rest
+  - source: api-gateway
+    target: location-service
+    type: rest
+  - source: api-gateway
+    target: fare-service
+    type: rest
+  - source: fare-service
+    target: promo-service
+    type: rest
+  - source: api-gateway
+    target: ride-service
+    type: rest
+  - source: fare-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: passenger-service
+    type: rest
+  - source: ride-service
+    target: fare-service
+    type: grpc
+  - source: ride-service
+    target: matching-service
+    type: async-command-response
+  - source: matching-service
+    target: location-service
+    type: grpc
+  - source: matching-service
+    target: driver-service
+    type: grpc
+  - source: matching-service
+    target: notification-service
+    type: async-command-response
+  - source: matching-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: matching-service
+    type: event
+- id: S06
+  name: Ride start and cancel
+  seedRequired: true
+  seed: 1006
+  ratePerSecond: 0.5
+  durationSeconds: 300
+  expectedPrimaryIterations: 150
+  profile: start-cancel
+  expectedOperations:
+    fare.estimate:
+      mode: exact
+      value: 150
+    ride.lifecycle.primary:
+      mode: exact
+      value: 150
+    ride.start:
+      mode: seed-derived
+      formula: seeded non-cancelled half of eligible rides
+    ride.cancel:
+      mode: seed-derived
+      formula: seeded cancelled half of eligible rides
+    location.update:
+      mode: exact
+      value: 600
+  locationStreamRatePerSecond: 2
+  offerSimulation:
+    accept: 1.0
+    decline: 0.0
+    timeout: 0.0
+  expectedEdges:
+  - source: api-gateway
+    target: passenger-service
+    type: rest
+  - source: api-gateway
+    target: identity-service
+    type: rest
+  - source: api-gateway
+    target: location-service
+    type: rest
+  - source: api-gateway
+    target: fare-service
+    type: rest
+  - source: fare-service
+    target: promo-service
+    type: rest
+  - source: api-gateway
+    target: ride-service
+    type: rest
+  - source: fare-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: passenger-service
+    type: rest
+  - source: ride-service
+    target: fare-service
+    type: grpc
+  - source: ride-service
+    target: matching-service
+    type: async-command-response
+  - source: matching-service
+    target: location-service
+    type: grpc
+  - source: matching-service
+    target: driver-service
+    type: grpc
+  - source: matching-service
+    target: notification-service
+    type: async-command-response
+  - source: matching-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: matching-service
+    type: event
+- id: S07
+  name: Full ride lifecycle with payment and rating
+  seedRequired: true
+  seed: 1007
+  ratePerSecond: 0.5
+  durationSeconds: 600
+  expectedPrimaryIterations: 300
+  profile: full-lifecycle
+  expectedOperations:
+    fare.estimate:
+      mode: exact
+      value: 300
+    ride.lifecycle.full:
+      mode: exact
+      value: 300
+    payment.authorize.final:
+      mode: exact
+      value: 300
+    ride.rating:
+      mode: exact
+      value: 300
+    location.update:
+      mode: exact
+      value: 1200
+  locationStreamRatePerSecond: 2
+  offerSimulation:
+    accept: 1.0
+    decline: 0.0
+    timeout: 0.0
+  expectedEdges:
+  - source: api-gateway
+    target: passenger-service
+    type: rest
+  - source: api-gateway
+    target: identity-service
+    type: rest
+  - source: api-gateway
+    target: location-service
+    type: rest
+  - source: api-gateway
+    target: fare-service
+    type: rest
+  - source: fare-service
+    target: promo-service
+    type: rest
+  - source: api-gateway
+    target: ride-service
+    type: rest
+  - source: fare-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: passenger-service
+    type: rest
+  - source: ride-service
+    target: fare-service
+    type: grpc
+  - source: ride-service
+    target: payment-service
+    type: rest
+  - source: ride-service
+    target: matching-service
+    type: async-command-response
+  - source: matching-service
+    target: location-service
+    type: grpc
+  - source: matching-service
+    target: driver-service
+    type: grpc
+  - source: matching-service
+    target: notification-service
+    type: async-command-response
+  - source: matching-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: matching-service
+    type: event
+  - source: ride-service
+    target: payment-service
+    type: async-command-response
+  - source: payment-service
+    target: notification-service
+    type: event
+- id: S08
+  name: Mixed steady-state
+  seedRequired: true
+  seed: 1008
+  ratePerSecond: 5
+  durationSeconds: 900
+  expectedPrimaryIterations: 4500
+  profile: mixed-full-topology
+  expectedOperations:
+    mixed.flow.counts:
+      mode: seed-derived
+      formula: weighted flow mix plus recorded dependency fallbacks
+    location.stream.count:
+      mode: exact
+      value: 22500
+  flowMix:
+    fareEstimate: 0.283
+    paymentAuthorization: 0.011
+    passengerProfile: 0.006
+    driverAvailability: 0.021
+    rideRequest: 0.212
+    lifecycleTransition: 0.408
+    rideRating: 0.059
+  cancelRate: 0.08
+  locationStreamRatePerSecond: 25
+  offerSimulation:
+    accept: 0.8
+    decline: 0.1
+    timeout: 0.1
+  coversFullTopology: false
+  expectedEdges:
+  - source: api-gateway
+    target: identity-service
+    type: rest
+  - source: api-gateway
+    target: passenger-service
+    type: rest
+  - source: api-gateway
+    target: driver-service
+    type: rest
+  - source: api-gateway
+    target: location-service
+    type: rest
+  - source: api-gateway
+    target: fare-service
+    type: rest
+  - source: fare-service
+    target: promo-service
+    type: rest
+  - source: api-gateway
+    target: ride-service
+    type: rest
+  - source: api-gateway
+    target: payment-service
+    type: rest
+  - source: payment-service
+    target: fare-service
+    type: grpc
+  - source: ride-service
+    target: passenger-service
+    type: rest
+  - source: ride-service
+    target: fare-service
+    type: grpc
+  - source: ride-service
+    target: payment-service
+    type: rest
+  - source: ride-service
+    target: matching-service
+    type: async-command-response
+  - source: matching-service
+    target: location-service
+    type: grpc
+  - source: matching-service
+    target: driver-service
+    type: grpc
+  - source: ride-service
+    target: payment-service
+    type: async-command-response
+  - source: matching-service
+    target: notification-service
+    type: async-command-response
+  - source: fare-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: notification-service
+    type: event
+  - source: ride-service
+    target: matching-service
+    type: event
+  - source: matching-service
+    target: notification-service
+    type: event
+  - source: payment-service
+    target: notification-service
+    type: event

@@ -1,0 +1,82 @@
+openapi: 3.1.0
+info:
+  title: location-service REST API
+  version: 0.1.0
+paths:
+  /locations/drivers/current:
+    post:
+      operationId: updateCurrentDriverLocation
+      summary: Update the current location for the authenticated driver.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDriverLocationRequest"
+            example:
+              driverId: drv_1001
+              latitude: 50.4501
+              longitude: 30.5234
+              observedAt: "2026-07-12T12:00:00Z"
+      responses:
+        "202":
+          description: Location accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationAccepted"
+              example:
+                driverId: drv_1001
+                accepted: true
+        "400":
+          $ref: "#/components/responses/Error"
+components:
+  schemas:
+    UpdateDriverLocationRequest:
+      type: object
+      required: [driverId, latitude, longitude, observedAt]
+      properties:
+        driverId:
+          type: string
+        latitude:
+          type: number
+          minimum: 50.213
+          maximum: 50.591
+          description: WGS84 latitude inside Kyiv city (see src/initial-state/geography-kyiv.json).
+        longitude:
+          type: number
+          minimum: 30.236
+          maximum: 30.826
+          description: WGS84 longitude inside Kyiv city.
+        observedAt:
+          type: string
+          format: date-time
+    LocationAccepted:
+      type: object
+      required: [driverId, accepted]
+      properties:
+        driverId:
+          type: string
+        accepted:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            correlationId:
+              type: string
+  responses:
+    Error:
+      description: Error response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

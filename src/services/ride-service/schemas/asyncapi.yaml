@@ -1,0 +1,237 @@
+asyncapi: 3.0.0
+info:
+  title: ride-service AsyncAPI
+  version: 0.1.0
+servers:
+  localRabbit:
+    host: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+channels:
+  match.request.command:
+    address: match.request.command
+    messages:
+      MatchRequestCommand:
+        $ref: "#/components/messages/MatchRequestCommand"
+  match.result:
+    address: match.result
+    messages:
+      MatchResult:
+        $ref: "#/components/messages/MatchResult"
+  payment.confirm.command:
+    address: payment.confirm.command
+    messages:
+      PaymentConfirmCommand:
+        $ref: "#/components/messages/PaymentConfirmCommand"
+  payment.result:
+    address: payment.result
+    messages:
+      PaymentResult:
+        $ref: "#/components/messages/PaymentResult"
+  ride.lifecycle:
+    address: ride.lifecycle
+    messages:
+      RideLifecycleEvent:
+        $ref: "#/components/messages/RideLifecycleEvent"
+operations:
+  sendMatchRequest:
+    action: send
+    channel:
+      $ref: "#/channels/match.request.command"
+  receiveMatchResult:
+    action: receive
+    channel:
+      $ref: "#/channels/match.result"
+  sendPaymentConfirm:
+    action: send
+    channel:
+      $ref: "#/channels/payment.confirm.command"
+  receivePaymentResult:
+    action: receive
+    channel:
+      $ref: "#/channels/payment.result"
+  publishRideLifecycle:
+    action: send
+    channel:
+      $ref: "#/channels/ride.lifecycle"
+components:
+  messages:
+    MatchRequestCommand:
+      headers:
+        $ref: "#/components/schemas/CommandHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, passengerId, pickupLatitude, pickupLongitude, searchRadiusMeters]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          passengerId:
+            type: string
+          pickupLatitude:
+            type: number
+          pickupLongitude:
+            type: number
+          searchRadiusMeters:
+            type: number
+      examples:
+        - name: matchRequestCommandExample
+          payload:
+            commandId: cmd_match_1001
+            rideId: ride_1001
+            passengerId: psg_1001
+            pickupLatitude: 50.4501
+            pickupLongitude: 30.5234
+            searchRadiusMeters: 3000
+    MatchResult:
+      headers:
+        $ref: "#/components/schemas/CommandResponseHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, status]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          driverId:
+            type: string
+          reservationId:
+            type: string
+          status:
+            type: string
+            enum: [matched, no_match]
+          reason:
+            type: string
+      examples:
+        - name: matchResultExample
+          payload:
+            commandId: cmd_match_1001
+            rideId: ride_1001
+            driverId: drv_1001
+            reservationId: rsv_1001
+            status: matched
+    PaymentConfirmCommand:
+      headers:
+        $ref: "#/components/schemas/CommandHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, passengerId, authorizationId, amountCents, currency]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          passengerId:
+            type: string
+          authorizationId:
+            type: string
+          amountCents:
+            type: integer
+            minimum: 0
+          currency:
+            type: string
+            pattern: "^[A-Z]{3}$"
+      examples:
+        - name: paymentConfirmCommandExample
+          payload:
+            commandId: cmd_pay_1001
+            rideId: ride_1001
+            passengerId: psg_1001
+            authorizationId: auth_1001
+            amountCents: 2450
+            currency: USD
+    PaymentResult:
+      headers:
+        $ref: "#/components/schemas/CommandResponseHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, status]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          status:
+            type: string
+            enum: [confirmed, failed]
+      examples:
+        - name: paymentResultExample
+          payload:
+            commandId: cmd_pay_1001
+            rideId: ride_1001
+            status: confirmed
+    RideLifecycleEvent:
+      headers:
+        $ref: "#/components/schemas/EventHeaders"
+      payload:
+        type: object
+        required: [eventId, rideId, passengerId, eventType]
+        properties:
+          eventId:
+            type: string
+          rideId:
+            type: string
+          passengerId:
+            type: string
+          driverId:
+            type: string
+          reservationId:
+            type: string
+          eventType:
+            type: string
+            enum: [ride.requested, ride.accepted, ride.started, ride.completed, ride.cancelled, ride.rated]
+        additionalProperties: false
+      examples:
+        - name: rideCompletedEventExample
+          payload:
+            eventId: evt_ride_1001
+            rideId: ride_1001
+            passengerId: psg_1001
+            driverId: drv_1001
+            reservationId: rsv_1001
+            eventType: ride.completed
+  schemas:
+    CommandHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, command_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        command_id:
+          type: string
+    CommandResponseHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, command_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        command_id:
+          type: string
+    EventHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, event_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        event_id:
+          type: string

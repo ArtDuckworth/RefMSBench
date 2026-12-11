@@ -1,0 +1,393 @@
+version: v2
+name: RefMSBench Ride-Hailing Topology v2
+description: 'v1 plus promo-service consumed synchronously by fare-service (NFR-15 candidate #3).'
+services:
+- name: api-gateway
+  language: JavaScript
+  framework: node:http
+  owns: []
+- name: identity-service
+  language: C#
+  framework: ASP.NET Core
+  owns:
+  - datastore: postgres
+    schema: identity
+    database: identity
+    entities:
+    - IdentityAccount
+    - Credential
+- name: passenger-service
+  language: JavaScript
+  framework: node:http
+  owns:
+  - datastore: mysql
+    database: passenger
+    entities:
+    - PassengerProfile
+    - PassengerPreferences
+    - SavedPaymentReference
+- name: driver-service
+  language: Go
+  framework: grpc-go plus HTTP router
+  owns:
+  - datastore: mysql
+    database: driver
+    entities:
+    - DriverAvailability
+    - DriverReservationRecord
+- name: location-service
+  language: Go
+  framework: grpc-go plus HTTP router
+  owns:
+  - datastore: redis
+    keyPrefixes:
+    - 'geo:drivers:'
+    - 'zset:drivers:'
+    entities:
+    - DriverLocation
+- name: fare-service
+  language: C#
+  framework: ASP.NET Core
+  owns:
+  - datastore: postgres
+    schema: fare
+    database: fare
+    entities:
+    - FareEstimate
+    - FareQuoteInput
+    - FinalFare
+- name: promo-service
+  language: JavaScript
+  framework: node:http
+  owns: []
+- name: ride-service
+  language: C#
+  framework: ASP.NET Core
+  owns:
+  - datastore: postgres
+    schema: ride
+    database: ride
+    entities:
+    - Ride
+    - RideLifecycleEvent
+    - RideAssignment
+    - RidePaymentStatus
+    - RideRating
+    - MessageOutboxRecord
+- name: matching-service
+  language: Go
+  framework: grpc-go client plus AMQP consumer
+  owns:
+  - datastore: redis
+    keyPrefixes:
+    - 'lock:driver:'
+    - 'match:ride:'
+    - 'inbox:matching:'
+    - 'match:offer:'
+    entities:
+    - DriverReservationLock
+    - MatchAttempt
+    - PendingDriverOffer
+    - OfferOutcome
+    - MessageInboxRecord
+- name: payment-service
+  language: JavaScript
+  framework: node:http
+  owns:
+  - datastore: postgres
+    schema: payment
+    database: payment
+    entities:
+    - PaymentMethodReference
+    - PaymentAuthorization
+    - PaymentConfirmation
+- name: notification-service
+  language: JavaScript
+  framework: node:http
+  owns:
+  - datastore: mongodb
+    database: notification
+    collections:
+    - notification_history
+    - driver_offer_attempts
+    - message_inbox
+    - message_outbox
+    entities:
+    - NotificationRecord
+    - DriverOfferAttempt
+    - MessageInboxRecord
+    - MessageOutboxRecord
+edges:
+- source: api-gateway
+  target: notification-service
+  type: rest
+  purpose: Retrieve driver offers, submit driver responses, and inspect notifications through the interactive UIs.
+  contractRefs:
+    - artifact: services/api-gateway/openapi.yaml
+      identifiers: [getDriverOffers, respondToDriverOffer, getAdminNotifications]
+    - artifact: services/notification-service/openapi.yaml
+      identifiers: [getDriverOffers, respondToDriverOffer, getNotifications]
+- source: api-gateway
+  target: identity-service
+  type: rest
+  purpose: Register and login users.
+  contractRefs:
+  - artifact: services/api-gateway/openapi.yaml
+    identifiers:
+    - registerUser
+    - loginUser
+  - artifact: services/identity-service/openapi.yaml
+    identifiers:
+    - registerIdentity
+    - loginIdentity
+- source: api-gateway
+  target: passenger-service
+  type: rest
+  purpose: Read and update passenger profiles.
+  contractRefs:
+  - artifact: services/api-gateway/openapi.yaml
+    identifiers:
+    - getPassengerProfile
+    - updatePassengerProfile
+  - artifact: services/passenger-service/openapi.yaml
+    identifiers:
+    - getPassenger
+    - updatePassenger
+- source: api-gateway
+  target: driver-service
+  type: rest
+  purpose: Read and update driver profile and availability.
+  contractRefs:
+  - artifact: services/api-gateway/openapi.yaml
+    identifiers:
+    - getDriverProfile
+    - updateDriverAvailability
+  - artifact: services/driver-service/openapi.yaml
+    identifiers:
+    - getDriver
+    - updateDriverAvailability
+- source: api-gateway
+  target: location-service
+  type: rest
+  purpose: Update current driver location.
+  contractRefs:
+  - artifact: services/api-gateway/openapi.yaml
+    identifiers:
+    - updateDriverLocation
+  - artifact: services/location-service/openapi.yaml
+    identifiers:
+    - updateCurrentDriverLocation
+- source: api-gateway
+  target: fare-service
+  type: rest
+  purpose: Request fare estimates.
+  contractRefs:
+  - artifact: services/api-gateway/openapi.yaml
+    identifiers:
+    - estimateFare
+  - artifact: services/fare-service/openapi.yaml
+    identifiers:
+    - createFareEstimate
+- source: fare-service
+  target: promo-service
+  type: rest
+  purpose: Look up a passenger promotion while creating a fare estimate.
+  contractRefs:
+  - artifact: services/promo-service/openapi.yaml
+    identifiers:
+    - getPassengerPromo
+- source: api-gateway
+  target: ride-service
+  type: rest
+  purpose: Create and complete rides.
+  contractRefs:
+  - artifact: services/api-gateway/openapi.yaml
+    identifiers:
+    - requestRide
+    - getRide
+    - startRide
+    - cancelRide
+    - completeRide
+    - rateRide
+  - artifact: services/ride-service/openapi.yaml
+    identifiers:
+    - createRide
+    - getRide
+    - startRide
+    - cancelRide
+    - completeRide
+    - rateRide
+- source: api-gateway
+  target: payment-service
+  type: rest
+  purpose: Manage payment methods and payment authorization.
+  contractRefs:
+  - artifact: services/api-gateway/openapi.yaml
+    identifiers:
+    - savePaymentMethod
+    - authorizePayment
+  - artifact: services/payment-service/openapi.yaml
+    identifiers:
+    - savePaymentMethod
+    - authorizePayment
+- source: ride-service
+  target: passenger-service
+  type: rest
+  purpose: Validate passenger ride context.
+  contractRefs:
+  - artifact: services/passenger-service/openapi.yaml
+    identifiers:
+    - getPassengerRideContext
+- source: ride-service
+  target: fare-service
+  type: grpc
+  purpose: Resolve accepted estimates and calculate final fares.
+  contractRefs:
+  - artifact: services/fare-service/fare.proto
+    identifiers:
+    - ResolveFareEstimate
+    - CalculateFinalFare
+- source: ride-service
+  target: payment-service
+  type: rest
+  purpose: Synchronously authorize the calculated final fare after ride completion.
+  contractRefs:
+  - artifact: services/payment-service/openapi.yaml
+    identifiers:
+    - authorizeFinalPayment
+- source: payment-service
+  target: fare-service
+  type: grpc
+  purpose: Resolve the authoritative fare estimate before payment authorization.
+  contractRefs:
+  - artifact: services/fare-service/fare.proto
+    identifiers:
+    - ResolveFareEstimate
+- source: ride-service
+  target: matching-service
+  type: async-command-response
+  requestChannel: match.request.command
+  responseChannel: match.result
+  purpose: Request driver assignment and receive the correlated result.
+  contractRefs:
+  - artifact: services/ride-service/asyncapi.yaml
+    identifiers:
+    - sendMatchRequest
+    - receiveMatchResult
+  - artifact: services/matching-service/asyncapi.yaml
+    identifiers:
+    - receiveMatchRequest
+    - sendMatchResult
+- source: matching-service
+  target: location-service
+  type: grpc
+  purpose: Find nearby drivers.
+  contractRefs:
+  - artifact: services/location-service/location.proto
+    identifiers:
+    - FindNearbyDrivers
+- source: matching-service
+  target: driver-service
+  type: grpc
+  purpose: Reserve a driver, start the assigned ride and release the reservation.
+  contractRefs:
+  - artifact: services/driver-service/driver.proto
+    identifiers:
+    - ReserveDriver
+    - StartDriverRide
+    - ReleaseDriver
+- source: ride-service
+  target: payment-service
+  type: async-command-response
+  requestChannel: payment.confirm.command
+  responseChannel: payment.result
+  purpose: Confirm the stored final payment authorization asynchronously and receive the correlated result.
+  contractRefs:
+  - artifact: services/ride-service/asyncapi.yaml
+    identifiers:
+    - sendPaymentConfirm
+    - receivePaymentResult
+  - artifact: services/payment-service/asyncapi.yaml
+    identifiers:
+    - receivePaymentConfirm
+    - sendPaymentResult
+- source: matching-service
+  target: notification-service
+  type: async-command-response
+  requestChannel: driver.offer.command
+  responseChannel: driver.offer.result
+  purpose: Send a driver offer and receive accept, decline, or timeout result.
+  contractRefs:
+  - artifact: services/matching-service/asyncapi.yaml
+    identifiers:
+    - sendDriverOffer
+    - receiveDriverOfferResult
+  - artifact: services/notification-service/asyncapi.yaml
+    identifiers:
+    - consumeDriverOffer
+    - publishDriverOfferResult
+- source: fare-service
+  target: notification-service
+  type: event
+  channel: fare.estimated
+  purpose: Publish fare estimate notification data.
+  contractRefs:
+  - artifact: services/fare-service/asyncapi.yaml
+    identifiers:
+    - publishFareEstimated
+  - artifact: services/notification-service/asyncapi.yaml
+    identifiers:
+    - consumeFareEstimated
+- source: ride-service
+  target: notification-service
+  type: event
+  channel: ride.lifecycle
+  purpose: Publish ride lifecycle notifications.
+  contractRefs:
+  - artifact: services/ride-service/asyncapi.yaml
+    identifiers:
+    - publishRideLifecycle
+  - artifact: services/notification-service/asyncapi.yaml
+    identifiers:
+    - consumeRideLifecycle
+- source: ride-service
+  target: matching-service
+  type: event
+  channel: ride.lifecycle
+  purpose: Drive reserved-to-on-ride and terminal driver-release transitions.
+  contractRefs:
+  - artifact: services/ride-service/asyncapi.yaml
+    identifiers:
+    - publishRideLifecycle
+  - artifact: services/matching-service/asyncapi.yaml
+    identifiers:
+    - consumeRideLifecycle
+- source: matching-service
+  target: notification-service
+  type: event
+  channel: driver.assignment
+  purpose: Publish driver reserved and assigned events.
+  contractRefs:
+  - artifact: services/matching-service/asyncapi.yaml
+    identifiers:
+    - publishDriverAssignment
+  - artifact: services/notification-service/asyncapi.yaml
+    identifiers:
+    - consumeDriverAssignment
+- source: payment-service
+  target: notification-service
+  type: event
+  channel: payment.events
+  purpose: Publish payment notifications.
+  contractRefs:
+  - artifact: services/payment-service/asyncapi.yaml
+    identifiers:
+    - publishPaymentEvent
+  - artifact: services/notification-service/asyncapi.yaml
+    identifiers:
+    - consumePaymentEvents
+matchingRules:
+  serviceNameNormalization: lowercase-kebab-case
+  edgeMatch: distinct-normalized-source-target-direction
+  typeMatch: multi-label-interaction-class-set-on-correct-pairs
+  infrastructureNodesExcluded: true

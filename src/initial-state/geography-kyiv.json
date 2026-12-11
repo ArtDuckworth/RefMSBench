@@ -1,0 +1,34 @@
+{
+  "city": "Kyiv",
+  "crs": "WGS84",
+  "bbox": {
+    "minLatitude": 50.213,
+    "maxLatitude": 50.591,
+    "minLongitude": 30.236,
+    "maxLongitude": 30.826,
+    "source": "OpenStreetMap relation 421866"
+  },
+  "pickup": {
+    "name": "Maidan Nezalezhnosti / Khreshchatyk",
+    "latitude": 50.4501,
+    "longitude": 30.5234
+  },
+  "destination": {
+    "name": "Troieshchyna",
+    "latitude": 50.5126,
+    "longitude": 30.5853
+  },
+  "landmarks": [
+    {"name": "Holosiiv", "latitude": 50.385, "longitude": 30.508},
+    {"name": "Teremky", "latitude": 50.367, "longitude": 30.454},
+    {"name": "Zhuliany", "latitude": 50.40194, "longitude": 30.44944},
+    {"name": "Maidan Nezalezhnosti", "latitude": 50.4501, "longitude": 30.5234},
+    {"name": "Sviatoshyn", "latitude": 50.457, "longitude": 30.355},
+    {"name": "Obolon", "latitude": 50.501, "longitude": 30.498},
+    {"name": "Livoberezhna", "latitude": 50.452, "longitude": 30.598},
+    {"name": "Pozniaky", "latitude": 50.398, "longitude": 30.633},
+    {"name": "Troieshchyna", "latitude": 50.5126, "longitude": 30.5853},
+    {"name": "Vynohradar", "latitude": 50.512, "longitude": 30.425}
+  ],
+  "driverGrid": {"cols": 20, "rows": 20}
+}

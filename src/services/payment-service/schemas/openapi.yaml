@@ -1,0 +1,238 @@
+openapi: 3.1.0
+info:
+  title: payment-service REST API
+  version: 0.1.0
+paths:
+  /payment-methods:
+    post:
+      operationId: savePaymentMethod
+      summary: Save a payment method reference.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePaymentMethodRequest"
+            example:
+              passengerId: psg_1001
+              providerReference: tok_visa_4242
+              displayName: Visa ending 4242
+      responses:
+        "201":
+          description: Payment method reference saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentMethodReference"
+              example:
+                paymentMethodId: pm_1001
+                passengerId: psg_1001
+                displayName: Visa ending 4242
+                status: active
+        "400":
+          $ref: "#/components/responses/Error"
+  /payment-methods/{paymentMethodId}:
+    get:
+      operationId: getPaymentMethod
+      summary: Read saved payment method metadata.
+      parameters:
+        - name: paymentMethodId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Payment method metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentMethodReference"
+              example:
+                paymentMethodId: pm_1001
+                passengerId: psg_1001
+                displayName: Visa ending 4242
+                status: active
+        "404":
+          $ref: "#/components/responses/Error"
+  /payments/authorize:
+    post:
+      operationId: authorizePayment
+      summary: Authorize payment for a fare estimate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorizePaymentRequest"
+            example:
+              passengerId: psg_1001
+              paymentMethodId: pm_1001
+              fareEstimateId: fare_1001
+      responses:
+        "200":
+          description: Payment authorization result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAuthorization"
+              example:
+                authorizationId: auth_1001
+                passengerId: psg_1001
+                fareEstimateId: fare_1001
+                amountCents: 2450
+                currency: USD
+                status: authorized
+        "402":
+          $ref: "#/components/responses/Error"
+  /payment-authorizations/{authorizationId}:
+    get:
+      operationId: getPaymentAuthorization
+      summary: Resolve an authorization for internal ride validation.
+      parameters:
+        - name: authorizationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Payment authorization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAuthorization"
+              example:
+                authorizationId: auth_1001
+                passengerId: psg_1001
+                fareEstimateId: fare_1001
+                amountCents: 2450
+                currency: USD
+                status: authorized
+        "404":
+          $ref: "#/components/responses/Error"
+  /payments/authorize-final:
+    post:
+      operationId: authorizeFinalPayment
+      summary: Synchronously authorize the final fare after ride completion.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorizeFinalPaymentRequest"
+            example:
+              rideId: ride_1001
+              passengerId: psg_1001
+              paymentMethodId: pm_1001
+              amountCents: 2680
+              currency: USD
+      responses:
+        "200":
+          description: Final payment authorization result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAuthorization"
+              example:
+                authorizationId: auth_1002
+                rideId: ride_1001
+                passengerId: psg_1001
+                amountCents: 2680
+                currency: USD
+                status: authorized
+        "402":
+          $ref: "#/components/responses/Error"
+components:
+  schemas:
+    SavePaymentMethodRequest:
+      type: object
+      required: [passengerId, providerReference, displayName]
+      properties:
+        passengerId:
+          type: string
+        providerReference:
+          type: string
+        displayName:
+          type: string
+    AuthorizePaymentRequest:
+      type: object
+      required: [passengerId, paymentMethodId, fareEstimateId]
+      properties:
+        passengerId:
+          type: string
+        paymentMethodId:
+          type: string
+        fareEstimateId:
+          type: string
+    AuthorizeFinalPaymentRequest:
+      type: object
+      required: [rideId, passengerId, paymentMethodId, amountCents, currency]
+      properties:
+        rideId:
+          type: string
+        passengerId:
+          type: string
+        paymentMethodId:
+          type: string
+        amountCents:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+    PaymentMethodReference:
+      type: object
+      required: [paymentMethodId, passengerId, displayName, status]
+      properties:
+        paymentMethodId:
+          type: string
+        passengerId:
+          type: string
+        displayName:
+          type: string
+        status:
+          type: string
+          enum: [active, disabled]
+    PaymentAuthorization:
+      type: object
+      required: [authorizationId, passengerId, amountCents, currency, status]
+      properties:
+        authorizationId:
+          type: string
+        passengerId:
+          type: string
+        rideId:
+          type: string
+        fareEstimateId:
+          type: string
+        amountCents:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        status:
+          type: string
+          enum: [authorized, declined]
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            correlationId:
+              type: string
+  responses:
+    Error:
+      description: Error response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

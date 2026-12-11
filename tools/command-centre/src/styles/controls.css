@@ -1,0 +1,360 @@
+.header-menus {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.header-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.header-menu + .header-menu {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+.header-menu-btn {
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.header-menu-btn[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.header-menu-caret {
+  width: 0;
+  height: 0;
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  margin-top: 3px;
+}
+
+.header-menu-btn[aria-expanded="true"] .header-menu-caret {
+  margin-top: -3px;
+  border-top-color: transparent;
+  border-bottom-color: currentColor;
+}
+
+.header-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 168px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--text) 14%, transparent);
+  display: flex;
+  flex-direction: column;
+}
+
+.header-menu-list.end {
+  left: auto;
+  right: 0;
+}
+
+.header-menu-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  text-align: left;
+  color: var(--text);
+  font-size: 12px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.header-menu-item:hover,
+.header-menu-item:focus-visible {
+  background: var(--accent-well);
+  color: var(--accent);
+}
+
+.header-menu-item[aria-checked="true"] {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.shell > .pane-tabs {
+  flex-wrap: wrap;
+  padding: 0 18px;
+  background: var(--panel);
+}
+
+.shell > .pane-tabs button {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  font-size: 12px;
+}
+
+.pane-tabs {
+  display: flex;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.pane-tabs button {
+  appearance: none;
+  flex: 1;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 9px 6px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 650;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.pane-tabs button[aria-selected="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.seg {
+  display: flex;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.seg button {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--control);
+  padding: 8px 12px;
+  min-height: 32px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.seg button:last-child {
+  border-right: 0;
+}
+
+.seg button.on {
+  color: var(--text);
+  background: var(--seg);
+}
+
+.seg button:focus-visible {
+  outline-offset: -2px;
+  z-index: 1;
+}
+
+.seg button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.panel-cta .go {
+  margin-top: 0;
+}
+
+.toggle {
+  appearance: none;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--control);
+  background: var(--well);
+  position: relative;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+
+.toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform 140ms ease,
+    background 140ms ease;
+}
+
+.toggle:checked {
+  background: var(--accent-well);
+  border-color: var(--accent-dim);
+}
+
+.toggle:checked::after {
+  transform: translateX(20px);
+  background: var(--accent);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toggle:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.select,
+.field {
+  width: 100%;
+  min-height: 32px;
+  background: var(--well);
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  color: var(--text);
+}
+
+.go {
+  width: 100%;
+  margin-top: 4px;
+  flex-shrink: 0;
+  background: var(--accent);
+  color: var(--go-text);
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 12px 0;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.go:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.go:focus-visible {
+  outline-color: var(--go-text);
+}
+
+.control-label {
+  margin-bottom: 6px;
+}
+
+.stop {
+  width: 100%;
+  background: transparent;
+  border: 1px solid var(--control);
+  color: var(--muted);
+  border-radius: var(--radius-sm);
+  padding: 8px 0;
+  min-height: 32px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.stop:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+.stop:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ghost {
+  background: transparent;
+  border: 1px solid var(--control);
+  color: var(--muted);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  min-height: 28px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ghost:hover {
+  color: var(--text);
+}
+
+.ghost:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ghost.danger:hover,
+.ghost.danger:focus-visible {
+  color: var(--fail);
+  border-color: var(--fail-dim);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  text-decoration: none;
+  border: 1px solid var(--control);
+  border-radius: 999px;
+  padding: 4px 10px;
+  min-height: 24px;
+  font-size: 12px;
+}
+
+.chip:hover {
+  border-color: var(--muted);
+}
+
+.go.stop-bench {
+  background: var(--fail);
+  color: var(--go-text);
+}
+
+.go.stop-bench:hover:not(:disabled) {
+  background: var(--fail-dim);
+}
+
+.go.stop-bench:focus-visible {
+  outline-color: var(--text);
+}
+
+.modal-actions .go {
+  width: auto;
+  margin: 0;
+  padding: 10px 16px;
+}
+button,
+input[type="checkbox"],
+input[type="range"],
+select,
+summary {
+  min-height: 24px;
+}
+input[type="range"] {
+  touch-action: pan-y;
+}

@@ -1,0 +1,12 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fare-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: fare-service
+          env:
+            - name: PROMO_SERVICE_URL
+              value: http://promo-service:8090

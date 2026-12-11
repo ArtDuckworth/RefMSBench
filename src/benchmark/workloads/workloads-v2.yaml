@@ -1,0 +1,73 @@
+# Generated from workloads-v1.yaml by make sync-workloads.
+version: v2
+topologyVersion: v2
+name: RefMSBench Public Workload Configuration
+description: Published workload parameters and seeds.
+fixtureVersion: fixtures-v2
+idAlgorithm: 'UUIDv5(namespace=UUIDv5(refmsbenchNamespace, topologyVersion:workloadVersion:scenarioId:seed),
+  name=entityType:sequence)
+
+  '
+clockPolicy: Fixed per-scenario domainStartAt plus deterministic monotonic offsets.
+scenarios:
+- id: S01
+  name: Fare estimate
+  seeds: [1001, 1101, 1201, 1301, 1401]
+  domainStartAt: '2026-01-01T00:00:00Z'
+  ratePerSecond: 5
+  durationSeconds: 120
+- id: S02
+  name: Payment authorization
+  seeds: [1002, 1102, 1202, 1302, 1402]
+  domainStartAt: '2026-01-02T00:00:00Z'
+  ratePerSecond: 2
+  durationSeconds: 120
+- id: S03
+  name: Driver location update
+  seeds: [1003, 1103, 1203, 1303, 1403]
+  domainStartAt: '2026-01-03T00:00:00Z'
+  ratePerSecond: 20
+  durationSeconds: 120
+- id: S04
+  name: Ride request with successful match
+  seeds: [1004, 1104, 1204, 1304, 1404]
+  domainStartAt: '2026-01-04T00:00:00Z'
+  ratePerSecond: 1
+  durationSeconds: 300
+  locationStreamRatePerSecond: 2
+  offerSimulation: {accept: 1.0, decline: 0.0, timeout: 0.0}
+- id: S05
+  name: Ride request with declines and timeouts
+  seeds: [1005, 1105, 1205, 1305, 1405]
+  domainStartAt: '2026-01-05T00:00:00Z'
+  ratePerSecond: 1
+  durationSeconds: 300
+  locationStreamRatePerSecond: 2
+  offerSimulation: {accept: 0.5, decline: 0.3, timeout: 0.2}
+- id: S06
+  name: Ride start and cancel
+  seeds: [1006, 1106, 1206, 1306, 1406]
+  domainStartAt: '2026-01-06T00:00:00Z'
+  ratePerSecond: 0.5
+  durationSeconds: 300
+  locationStreamRatePerSecond: 2
+  offerSimulation: {accept: 1.0, decline: 0.0, timeout: 0.0}
+- id: S07
+  name: Full ride lifecycle with payment and rating
+  seeds: [1007, 1107, 1207, 1307, 1407]
+  domainStartAt: '2026-01-07T00:00:00Z'
+  ratePerSecond: 0.5
+  durationSeconds: 600
+  locationStreamRatePerSecond: 2
+  offerSimulation: {accept: 1.0, decline: 0.0, timeout: 0.0}
+- id: S08
+  name: Mixed steady-state
+  seeds: [1008, 1108, 1208, 1308, 1408]
+  domainStartAt: '2026-01-08T00:00:00Z'
+  ratePerSecond: 5
+  durationSeconds: 900
+  flowMix: {fareEstimate: 0.283, paymentAuthorization: 0.011, passengerProfile: 0.006,
+    driverAvailability: 0.021, rideRequest: 0.212, lifecycleTransition: 0.408, rideRating: 0.059}
+  cancelRate: 0.08
+  locationStreamRatePerSecond: 25
+  offerSimulation: {accept: 0.8, decline: 0.1, timeout: 0.1}

@@ -1,0 +1,12 @@
+{
+  "name": "notification-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.18.0" },
+  "scripts": { "start": "node src/main.js", "test": "node --test" },
+  "dependencies": {
+    "amqplib": "0.10.8",
+    "mongodb": "6.16.0"
+  }
+}

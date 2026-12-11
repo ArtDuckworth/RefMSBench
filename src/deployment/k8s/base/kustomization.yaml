@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: refmsbench
+resources:
+  - namespace.yaml
+  - ../../config
+  - infra.yaml
+  - jobs.yaml
+  - domain.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: sql-migrations
+    files:
+      - identity.sql=config/migrations/identity.sql
+      - fare.sql=config/migrations/fare.sql
+      - ride.sql=config/migrations/ride.sql
+      - payment.sql=config/migrations/payment.sql
+      - passenger.sql=config/migrations/passenger.sql
+      - driver.sql=config/migrations/driver.sql
+  - name: vector-config
+    files:
+      - vector.toml=config/vector.toml

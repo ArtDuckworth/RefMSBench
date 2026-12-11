@@ -1,0 +1,8 @@
+{
+  "version": "v1",
+  "defaultAuthorize": "authorized",
+  "defaultConfirm": "confirmed",
+  "authorize": {},
+  "confirm": {},
+  "seeds": {}
+}

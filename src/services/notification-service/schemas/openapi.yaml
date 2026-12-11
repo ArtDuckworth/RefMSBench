@@ -1,0 +1,106 @@
+openapi: 3.1.0
+info:
+  title: Notification interactive API
+  version: 1.0.0
+paths:
+  /offers:
+    get:
+      operationId: getDriverOffers
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  offers:
+                    type: array
+                    items:
+                      type: object
+                required:
+                - offers
+              example:
+                offers: []
+        default: &id001
+          description: Invalid request, authentication failure, unavailable service,
+            or unavailable offer.
+      parameters:
+      - name: driverId
+        in: query
+        required: true
+        schema:
+          type: string
+  /offers/{commandId}/response:
+    post:
+      operationId: respondToDriverOffer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  commandId:
+                    type: string
+                  result:
+                    type: string
+                    enum:
+                    - accept
+                    - decline
+                required:
+                - commandId
+                - result
+              example:
+                commandId: cmd_1
+                result: accept
+        default: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision:
+                  type: string
+                  enum:
+                  - accept
+                  - decline
+              required:
+              - decision
+            example:
+              decision: accept
+      parameters:
+      - name: commandId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: driverId
+        in: query
+        required: true
+        schema:
+          type: string
+  /notifications:
+    get:
+      operationId: getNotifications
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      type: object
+                required:
+                - notifications
+              example:
+                notifications: []
+        default: *id001
+      parameters: []

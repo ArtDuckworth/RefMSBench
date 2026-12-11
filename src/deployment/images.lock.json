@@ -1,0 +1,38 @@
+{
+  "generatedAt": "2026-08-16T21:19:46Z",
+  "supportDateNote": "Digests resolved on the generatedAt date. Re-run make lock-images before a public release (NFR-12).",
+  "images": [
+    {
+      "tag": "postgres:16.4",
+      "digest": "postgres@sha256:e62fbf9d3e2b49816a32c400ed2dba83e3b361e6833e624024309c35d334b412"
+    },
+    {
+      "tag": "mysql:8.4",
+      "digest": "mysql@sha256:b3b90af2a6552ae30c266fdb7d5dd55f3afb72404bb78d37fe8a23eb857fd3fb"
+    },
+    {
+      "tag": "redis:7.2.5",
+      "digest": "redis@sha256:3aaec283e6e593bde528077d60280ac1589887067a39273348860837c9346d7e"
+    },
+    {
+      "tag": "mongo:7.0.12",
+      "digest": "mongo@sha256:ae1cf99fa7bfb007db8416ad4f3980c46054d949fa55d28e6d301a813fee6c06"
+    },
+    {
+      "tag": "rabbitmq:3.13-management",
+      "digest": "rabbitmq@sha256:e582c0bc7766f3342496d8485efb5a1df782b5ce3886ad017e2eaae442311f69"
+    },
+    {
+      "tag": "jaegertracing/all-in-one:1.58",
+      "digest": "jaegertracing/all-in-one@sha256:f015fb34e6742bb46b87c42cf83abfacfdd5dc39864a859a4ba942eb21c4b29c"
+    },
+    {
+      "tag": "otel/opentelemetry-collector-contrib:0.105.0",
+      "digest": "otel/opentelemetry-collector-contrib@sha256:3ff721e65733a9c2d94e81cfb350e76f1cd218964d5608848e2e73293ea88114"
+    },
+    {
+      "tag": "prom/prometheus:v2.53.1",
+      "digest": "prom/prometheus@sha256:f20d3127bf2876f4a1df76246fca576b41ddf1125ed1c546fbd8b16ea55117e6"
+    }
+  ]
+}

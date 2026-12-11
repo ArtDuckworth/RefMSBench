@@ -1,0 +1,849 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      initContainers:
+        - name: wait-identity
+          image: postgres:16.4
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              until timeout 1 bash -c "echo >/dev/tcp/identity-service/8081"; do sleep 1; done
+      containers:
+        - name: api-gateway
+          image: refmsbench/api-gateway:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: api-gateway
+            - name: ADMIN_PORT
+              value: '9080'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8080'
+            - name: IDENTITY_SERVICE_URL
+              value: 'http://identity-service:8081'
+            - name: PASSENGER_SERVICE_URL
+              value: 'http://passenger-service:8082'
+            - name: DRIVER_SERVICE_URL
+              value: 'http://driver-service:8083'
+            - name: LOCATION_SERVICE_URL
+              value: 'http://location-service:8084'
+            - name: FARE_SERVICE_URL
+              value: 'http://fare-service:8085'
+            - name: RIDE_SERVICE_URL
+              value: 'http://ride-service:8086'
+            - name: PAYMENT_SERVICE_URL
+              value: 'http://payment-service:8088'
+            - name: NOTIFICATION_SERVICE_URL
+              value: 'http://notification-service:8089'
+            - name: ADMIN_HEALTH_TARGETS
+              value: 'api-gateway=http://127.0.0.1:9080/healthz,identity-service=http://identity-service:9081/healthz,passenger-service=http://passenger-service:9082/healthz,driver-service=http://driver-service:9083/healthz,location-service=http://location-service:9084/healthz,fare-service=http://fare-service:9085/healthz,ride-service=http://ride-service:9086/healthz,matching-service=http://matching-service:9087/healthz,payment-service=http://payment-service:9088/healthz,notification-service=http://notification-service:9089/healthz'
+          ports:
+            - name: admin
+              containerPort: 9080
+            - name: http
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9080
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9080
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+spec:
+  selector:
+    app: api-gateway
+  ports:
+    - name: admin
+      port: 9080
+      targetPort: 9080
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity-service
+  template:
+    metadata:
+      labels:
+        app: identity-service
+    spec:
+      initContainers:
+        - name: wait-owned-schema
+          image: postgres:16.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASSWORD
+              value: identity
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              until psql -h postgres-identity -U identity -d identity -v ON_ERROR_STOP=1 -Atqc "SELECT 1 FROM identity.accounts LIMIT 0" >/dev/null 2>&1; do sleep 2; done
+      containers:
+        - name: identity-service
+          image: refmsbench/identity-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: identity-service
+            - name: ADMIN_PORT
+              value: '9081'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8081'
+            - name: DATABASE_URL
+              value: 'postgres://identity:identity@postgres-identity:5432/identity'
+            - name: JWT_PRIVATE_KEY_FILE
+              value: '/run/secrets/jwt-private.pem'
+          ports:
+            - name: admin
+              containerPort: 9081
+            - name: http
+              containerPort: 8081
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9081
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9081
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          volumeMounts:
+            - name: jwt
+              mountPath: /run/secrets/jwt-private.pem
+              subPath: jwt-private.pem
+              readOnly: true
+      volumes:
+        - name: jwt
+          secret:
+            secretName: jwt-keys
+            items:
+              - key: jwt-private.pem
+                path: jwt-private.pem
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service
+spec:
+  selector:
+    app: identity-service
+  ports:
+    - name: admin
+      port: 9081
+      targetPort: 9081
+    - name: http
+      port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: passenger-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: passenger-service
+  template:
+    metadata:
+      labels:
+        app: passenger-service
+    spec:
+      initContainers:
+        - name: wait-owned-schema
+          image: mysql:8.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MYSQL_PWD
+              value: passenger
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              until mysql --protocol=TCP -h mysql-passenger -upassenger -N -e "SELECT 1 FROM passenger.profiles LIMIT 0" >/dev/null 2>&1; do sleep 2; done
+      containers:
+        - name: passenger-service
+          image: refmsbench/passenger-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: passenger-service
+            - name: ADMIN_PORT
+              value: '9082'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8082'
+            - name: DATABASE_URL
+              value: 'mysql://passenger:passenger@mysql-passenger:3306/passenger'
+          ports:
+            - name: admin
+              containerPort: 9082
+            - name: http
+              containerPort: 8082
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9082
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9082
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: passenger-service
+spec:
+  selector:
+    app: passenger-service
+  ports:
+    - name: admin
+      port: 9082
+      targetPort: 9082
+    - name: http
+      port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: driver-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: driver-service
+  template:
+    metadata:
+      labels:
+        app: driver-service
+    spec:
+      initContainers:
+        - name: wait-owned-schema
+          image: mysql:8.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MYSQL_PWD
+              value: driver
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              until mysql --protocol=TCP -h mysql-driver -udriver -N -e "SELECT 1 FROM driver.drivers LIMIT 0" >/dev/null 2>&1; do sleep 2; done
+      containers:
+        - name: driver-service
+          image: refmsbench/driver-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: driver-service
+            - name: ADMIN_PORT
+              value: '9083'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8083'
+            - name: GRPC_PORT
+              value: '9183'
+            - name: DATABASE_URL
+              value: 'mysql://driver:driver@mysql-driver:3306/driver'
+          ports:
+            - name: admin
+              containerPort: 9083
+            - name: http
+              containerPort: 8083
+            - name: grpc
+              containerPort: 9183
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9083
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9083
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: driver-service
+spec:
+  selector:
+    app: driver-service
+  ports:
+    - name: admin
+      port: 9083
+      targetPort: 9083
+    - name: http
+      port: 8083
+      targetPort: 8083
+    - name: grpc
+      port: 9183
+      targetPort: 9183
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: location-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: location-service
+  template:
+    metadata:
+      labels:
+        app: location-service
+    spec:
+      containers:
+        - name: location-service
+          image: refmsbench/location-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: location-service
+            - name: ADMIN_PORT
+              value: '9084'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8084'
+            - name: GRPC_PORT
+              value: '9184'
+            - name: REDIS_URL
+              value: 'redis://redis-location:6379/0'
+            - name: REDIS_KEY_PREFIX
+              value: 'geo:drivers:'
+          ports:
+            - name: admin
+              containerPort: 9084
+            - name: http
+              containerPort: 8084
+            - name: grpc
+              containerPort: 9184
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9084
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9084
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: location-service
+spec:
+  selector:
+    app: location-service
+  ports:
+    - name: admin
+      port: 9084
+      targetPort: 9084
+    - name: http
+      port: 8084
+      targetPort: 8084
+    - name: grpc
+      port: 9184
+      targetPort: 9184
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fare-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fare-service
+  template:
+    metadata:
+      labels:
+        app: fare-service
+    spec:
+      initContainers:
+        - name: wait-owned-schema
+          image: postgres:16.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASSWORD
+              value: fare
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              until psql -h postgres-fare -U fare -d fare -v ON_ERROR_STOP=1 -Atqc "SELECT 1 FROM fare.estimates LIMIT 0" >/dev/null 2>&1; do sleep 2; done
+      containers:
+        - name: fare-service
+          image: refmsbench/fare-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: fare-service
+            - name: ADMIN_PORT
+              value: '9085'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8085'
+            - name: GRPC_PORT
+              value: '9185'
+            - name: DATABASE_URL
+              value: 'postgres://fare:fare@postgres-fare:5432/fare'
+            - name: AMQP_URL
+              value: 'amqp://refmsbench:refmsbench@rabbitmq:5672/'
+          ports:
+            - name: admin
+              containerPort: 9085
+            - name: http
+              containerPort: 8085
+            - name: grpc
+              containerPort: 9185
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9085
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9085
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fare-service
+spec:
+  selector:
+    app: fare-service
+  ports:
+    - name: admin
+      port: 9085
+      targetPort: 9085
+    - name: http
+      port: 8085
+      targetPort: 8085
+    - name: grpc
+      port: 9185
+      targetPort: 9185
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ride-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ride-service
+  template:
+    metadata:
+      labels:
+        app: ride-service
+    spec:
+      initContainers:
+        - name: wait-owned-schema
+          image: postgres:16.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASSWORD
+              value: ride
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              until psql -h postgres-ride -U ride -d ride -v ON_ERROR_STOP=1 -Atqc "SELECT complete_claim_token FROM ride.rides LIMIT 0; SELECT 1 FROM ride.ratings LIMIT 0; SELECT 1 FROM ride.outbox LIMIT 0" >/dev/null 2>&1; do sleep 2; done
+      containers:
+        - name: ride-service
+          image: refmsbench/ride-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: ride-service
+            - name: ADMIN_PORT
+              value: '9086'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8086'
+            - name: DATABASE_URL
+              value: 'postgres://ride:ride@postgres-ride:5432/ride'
+            - name: AMQP_URL
+              value: 'amqp://refmsbench:refmsbench@rabbitmq:5672/'
+            - name: FARE_SERVICE_GRPC_ADDRESS
+              value: 'fare-service:9185'
+            - name: PASSENGER_SERVICE_URL
+              value: 'http://passenger-service:8082'
+            - name: PAYMENT_SERVICE_URL
+              value: 'http://payment-service:8088'
+          ports:
+            - name: admin
+              containerPort: 9086
+            - name: http
+              containerPort: 8086
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9086
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9086
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ride-service
+spec:
+  selector:
+    app: ride-service
+  ports:
+    - name: admin
+      port: 9086
+      targetPort: 9086
+    - name: http
+      port: 8086
+      targetPort: 8086
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: matching-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: matching-service
+  template:
+    metadata:
+      labels:
+        app: matching-service
+    spec:
+      containers:
+        - name: matching-service
+          image: refmsbench/matching-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: matching-service
+            - name: ADMIN_PORT
+              value: '9087'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: REDIS_URL
+              value: 'redis://redis-matching:6379/0'
+            - name: REDIS_KEY_PREFIX
+              value: 'lock:driver:'
+            - name: AMQP_URL
+              value: 'amqp://refmsbench:refmsbench@rabbitmq:5672/'
+            - name: DRIVER_SERVICE_GRPC_ADDRESS
+              value: 'driver-service:9183'
+            - name: LOCATION_SERVICE_GRPC_ADDRESS
+              value: 'location-service:9184'
+          ports:
+            - name: admin
+              containerPort: 9087
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9087
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9087
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: matching-service
+spec:
+  selector:
+    app: matching-service
+  ports:
+    - name: admin
+      port: 9087
+      targetPort: 9087
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-service
+  template:
+    metadata:
+      labels:
+        app: payment-service
+    spec:
+      initContainers:
+        - name: wait-owned-schema
+          image: postgres:16.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASSWORD
+              value: payment
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              until psql -h postgres-payment -U payment -d payment -v ON_ERROR_STOP=1 -Atqc "SELECT 1 FROM payment.methods LIMIT 0; SELECT 1 FROM payment.authorizations LIMIT 0; SELECT 1 FROM payment.outbox LIMIT 0" >/dev/null 2>&1; do sleep 2; done
+      containers:
+        - name: payment-service
+          image: refmsbench/payment-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: payment-service
+            - name: ADMIN_PORT
+              value: '9088'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8088'
+            - name: DATABASE_URL
+              value: 'postgres://payment:payment@postgres-payment:5432/payment'
+            - name: FARE_SERVICE_GRPC_ADDRESS
+              value: 'fare-service:9185'
+            - name: AMQP_URL
+              value: 'amqp://refmsbench:refmsbench@rabbitmq:5672/'
+          ports:
+            - name: admin
+              containerPort: 9088
+            - name: http
+              containerPort: 8088
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9088
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9088
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+spec:
+  selector:
+    app: payment-service
+  ports:
+    - name: admin
+      port: 9088
+      targetPort: 9088
+    - name: http
+      port: 8088
+      targetPort: 8088
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+    spec:
+      containers:
+        - name: notification-service
+          image: refmsbench/notification-service:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: refmsbench-runtime
+          env:
+            - name: SERVICE_NAME
+              value: notification-service
+            - name: ADMIN_PORT
+              value: '9089'
+            - name: SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HTTP_PORT
+              value: '8089'
+            - name: MONGODB_URL
+              value: 'mongodb://mongo:27017/?replicaSet=rs0'
+            - name: AMQP_URL
+              value: 'amqp://refmsbench:refmsbench@rabbitmq:5672/'
+            - name: OFFER_MODE
+              value: 'simulated'
+          ports:
+            - name: admin
+              containerPort: 9089
+            - name: http
+              containerPort: 8089
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9089
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9089
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+spec:
+  selector:
+    app: notification-service
+  ports:
+    - name: admin
+      port: 9089
+      targetPort: 9089
+    - name: http
+      port: 8089
+      targetPort: 8089

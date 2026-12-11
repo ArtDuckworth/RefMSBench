@@ -1,0 +1,946 @@
+openapi: 3.1.0
+info:
+  title: api-gateway Public API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /drivers/me/offers:
+    get:
+      operationId: getDriverOffers
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  offers:
+                    type: array
+                    items:
+                      type: object
+                required:
+                - offers
+              example:
+                offers: []
+        default:
+          description: Invalid request, authentication failure, unavailable service,
+            or unavailable offer.
+      parameters: []
+      security:
+      - bearerAuth: []
+  /drivers/me/offers/{commandId}/response:
+    post:
+      operationId: respondToDriverOffer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  commandId:
+                    type: string
+                  result:
+                    type: string
+                    enum:
+                    - accept
+                    - decline
+                required:
+                - commandId
+                - result
+              example:
+                commandId: cmd_1
+                result: accept
+        default:
+          description: Invalid request, authentication failure, unavailable service,
+            or unavailable offer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision:
+                  type: string
+                  enum:
+                  - accept
+                  - decline
+              required:
+              - decision
+            example:
+              decision: accept
+      parameters:
+      - name: commandId
+        in: path
+        required: true
+        schema:
+          type: string
+      security:
+      - bearerAuth: []
+  /admin/notifications:
+    get:
+      operationId: getAdminNotifications
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      type: object
+                required:
+                - notifications
+              example:
+                notifications: []
+        default:
+          description: Invalid request, authentication failure, unavailable service,
+            or unavailable offer.
+      parameters: []
+      security:
+      - bearerAuth: []
+  /auth/register:
+    post:
+      operationId: registerUser
+      summary: Register a rider or driver account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            example:
+              email: rider@example.com
+              password: correct-horse-battery
+              role: passenger
+      responses:
+        "201":
+          description: Registered user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityAccount"
+              example:
+                userId: usr_1001
+                email: rider@example.com
+                role: passenger
+                status: active
+        "409":
+          $ref: "#/components/responses/Error"
+  /auth/login:
+    post:
+      operationId: loginUser
+      summary: Authenticate and receive a JWT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: rider@example.com
+              password: correct-horse-battery
+      responses:
+        "200":
+          description: JWT issued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+              example:
+                accessToken: eyJhbGciOi...
+                tokenType: Bearer
+                expiresInSeconds: 3600
+                user:
+                  userId: usr_1001
+                  email: rider@example.com
+                  role: passenger
+                  status: active
+        "401":
+          $ref: "#/components/responses/Error"
+  /passengers/me:
+    get:
+      operationId: getPassengerProfile
+      summary: Read current passenger profile.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Passenger profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PassengerProfile"
+              example:
+                passengerId: psg_1001
+                displayName: Ada Rider
+                status: active
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updatePassengerProfile
+      summary: Update current passenger profile.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePassengerProfileRequest"
+            example:
+              displayName: Ada Rider
+              phoneNumber: "+15550101010"
+      responses:
+        "200":
+          description: Passenger profile updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PassengerProfile"
+              example:
+                passengerId: psg_1001
+                displayName: Ada Rider
+                status: active
+        "400":
+          $ref: "#/components/responses/Error"
+  /drivers/me:
+    get:
+      operationId: getDriverProfile
+      summary: Read current driver profile.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Driver profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriverProfile"
+              example:
+                driverId: drv_1001
+                displayName: Grace Driver
+                availability: available
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /drivers/me/availability:
+    patch:
+      operationId: updateDriverAvailability
+      summary: Update current driver availability.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDriverAvailabilityRequest"
+            example:
+              availability: available
+      responses:
+        "200":
+          description: Availability updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriverAvailability"
+              example:
+                driverId: drv_1001
+                availability: available
+        "409":
+          $ref: "#/components/responses/Error"
+  /drivers/location:
+    post:
+      operationId: updateDriverLocation
+      summary: Update current driver location.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDriverLocationRequest"
+            example:
+              latitude: 50.4501
+              longitude: 30.5234
+              observedAt: "2026-07-12T12:00:00Z"
+      responses:
+        "202":
+          description: Location accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcceptedResponse"
+              example:
+                accepted: true
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /fares/estimate:
+    post:
+      operationId: estimateFare
+      summary: Request fare and ETA estimate.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFareEstimateRequest"
+            example:
+              pickup:
+                latitude: 50.4501
+                longitude: 30.5234
+              destination:
+                latitude: 50.5126
+                longitude: 30.5853
+      responses:
+        "201":
+          description: Fare estimate created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FareEstimate"
+              example:
+                fareEstimateId: fare_1001
+                amountCents: 2450
+                currency: USD
+                estimatedEtaSeconds: 540
+                expiresAt: "2026-07-12T12:05:00Z"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /rides:
+    post:
+      operationId: requestRide
+      summary: Request a ride with a saved payment method; final payment is authorized when ride completion is requested.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRideRequest"
+            example:
+              fareEstimateId: fare_1001
+              paymentMethodId: pm_1001
+              pickup:
+                latitude: 50.4501
+                longitude: 30.5234
+              destination:
+                latitude: 50.5126
+                longitude: 30.5853
+      responses:
+        "201":
+          description: Ride requested. Matching runs asynchronously; poll ride state for assignment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                status: requested
+                paymentStatus: not_started
+        "409":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}:
+    get:
+      operationId: getRide
+      summary: Read ride state, including matching outcome.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ride state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                driverId: drv_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                status: accepted
+                paymentStatus: not_started
+        "404":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}/start:
+    patch:
+      operationId: startRide
+      summary: Start an accepted ride.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartRideRequest"
+            example:
+              startedAt: "2026-07-12T12:10:00Z"
+      responses:
+        "200":
+          description: Ride started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                driverId: drv_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                status: started
+                paymentStatus: not_started
+        "409":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}/cancel:
+    patch:
+      operationId: cancelRide
+      summary: Cancel a ride that has not been completed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRideRequest"
+            example:
+              reason: rider_changed_plans
+      responses:
+        "200":
+          description: Ride cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                status: cancelled
+                paymentStatus: not_started
+        "409":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}/rating:
+    post:
+      operationId: rateRide
+      summary: Rate a completed ride.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRideRatingRequest"
+            example:
+              score: 5
+              comment: Great ride.
+      responses:
+        "201":
+          description: Ride rated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RideRating"
+              example:
+                ratingId: rate_1001
+                rideId: ride_1001
+                passengerId: psg_1001
+                score: 5
+                comment: Great ride.
+        "409":
+          $ref: "#/components/responses/Error"
+  /payment-methods:
+    post:
+      operationId: savePaymentMethod
+      summary: Save a payment method reference.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePaymentMethodRequest"
+            example:
+              providerReference: tok_visa_4242
+              displayName: Visa ending 4242
+      responses:
+        "201":
+          description: Payment method reference saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentMethodReference"
+              example:
+                paymentMethodId: pm_1001
+                passengerId: psg_1001
+                displayName: Visa ending 4242
+                status: active
+        "400":
+          $ref: "#/components/responses/Error"
+  /payments/authorize:
+    post:
+      operationId: authorizePayment
+      summary: Synchronously authorize payment for an accepted fare estimate.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorizePaymentRequest"
+            example:
+              paymentMethodId: pm_1001
+              fareEstimateId: fare_1001
+      responses:
+        "200":
+          description: Payment authorization result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAuthorization"
+              example:
+                authorizationId: auth_1001
+                passengerId: psg_1001
+                fareEstimateId: fare_1001
+                amountCents: 2450
+                currency: USD
+                status: authorized
+        "402":
+          $ref: "#/components/responses/Error"
+  /rides/{rideId}/complete:
+    patch:
+      operationId: completeRide
+      summary: Complete an active ride.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteRideRequest"
+            example:
+              completedAt: "2026-07-12T12:30:00Z"
+              distanceMeters: 8200
+      responses:
+        "200":
+          description: Ride completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ride"
+              example:
+                rideId: ride_1001
+                passengerId: psg_1001
+                driverId: drv_1001
+                fareEstimateId: fare_1001
+                paymentMethodId: pm_1001
+                paymentAuthorizationId: auth_1001
+                status: completed
+                paymentStatus: confirmation_pending
+        "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password, role]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+        role:
+          type: string
+          enum: [passenger, driver]
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    LoginResponse:
+      type: object
+      required: [accessToken, tokenType, expiresInSeconds, user]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+        expiresInSeconds:
+          type: integer
+        user:
+          $ref: "#/components/schemas/IdentityAccount"
+    IdentityAccount:
+      type: object
+      required: [userId, email, role, status]
+      properties:
+        userId:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+    PassengerProfile:
+      type: object
+      required: [passengerId, displayName, status]
+      properties:
+        passengerId:
+          type: string
+        displayName:
+          type: string
+        status:
+          type: string
+        phoneNumber:
+          type: string
+        preferences:
+          type: object
+          properties:
+            defaultPickupNote:
+              type: string
+            accessibilityOptions:
+              type: array
+              items:
+                type: string
+        defaultPaymentMethodId:
+          type: string
+    UpdatePassengerProfileRequest:
+      type: object
+      required: [displayName, phoneNumber]
+      properties:
+        displayName:
+          type: string
+        phoneNumber:
+          type: string
+        preferences:
+          type: object
+          properties:
+            defaultPickupNote:
+              type: string
+            accessibilityOptions:
+              type: array
+              items:
+                type: string
+        defaultPaymentMethodId:
+          type: string
+    UpdateDriverAvailabilityRequest:
+      type: object
+      required: [availability]
+      properties:
+        availability:
+          type: string
+          enum: [available, unavailable]
+    DriverAvailability:
+      type: object
+      required: [driverId, availability]
+      properties:
+        driverId:
+          type: string
+        availability:
+          type: string
+          enum: [available, unavailable, reserved, on_ride]
+    DriverProfile:
+      type: object
+      required: [driverId, displayName, availability]
+      properties:
+        driverId:
+          type: string
+        displayName:
+          type: string
+        availability:
+          type: string
+    UpdateDriverLocationRequest:
+      type: object
+      required: [latitude, longitude, observedAt]
+      properties:
+        latitude:
+          type: number
+          minimum: 50.213
+          maximum: 50.591
+          description: WGS84 latitude inside Kyiv city (see src/initial-state/geography-kyiv.json).
+        longitude:
+          type: number
+          minimum: 30.236
+          maximum: 30.826
+          description: WGS84 longitude inside Kyiv city.
+        observedAt:
+          type: string
+          format: date-time
+    CreateFareEstimateRequest:
+      type: object
+      required: [pickup, destination]
+      properties:
+        pickup:
+          $ref: "#/components/schemas/Coordinate"
+        destination:
+          $ref: "#/components/schemas/Coordinate"
+    FareEstimate:
+      type: object
+      required: [fareEstimateId, amountCents, currency, estimatedEtaSeconds, expiresAt]
+      properties:
+        fareEstimateId:
+          type: string
+        amountCents:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        estimatedEtaSeconds:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+    CreateRideRequest:
+      type: object
+      required: [fareEstimateId, paymentMethodId, pickup, destination]
+      properties:
+        fareEstimateId:
+          type: string
+        paymentMethodId:
+          type: string
+        pickup:
+          $ref: "#/components/schemas/Coordinate"
+        destination:
+          $ref: "#/components/schemas/Coordinate"
+    CompleteRideRequest:
+      type: object
+      required: [completedAt, distanceMeters]
+      properties:
+        completedAt:
+          type: string
+          format: date-time
+        distanceMeters:
+          type: integer
+          minimum: 1
+    StartRideRequest:
+      type: object
+      required: [startedAt]
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+    CancelRideRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+    CreateRideRatingRequest:
+      type: object
+      required: [score]
+      properties:
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+    RideRating:
+      type: object
+      required: [ratingId, rideId, passengerId, score]
+      properties:
+        ratingId:
+          type: string
+        rideId:
+          type: string
+        passengerId:
+          type: string
+        score:
+          type: integer
+        comment:
+          type: string
+    SavePaymentMethodRequest:
+      type: object
+      required: [providerReference, displayName]
+      properties:
+        providerReference:
+          type: string
+        displayName:
+          type: string
+    PaymentMethodReference:
+      type: object
+      required: [paymentMethodId, passengerId, displayName, status]
+      properties:
+        paymentMethodId:
+          type: string
+        passengerId:
+          type: string
+        displayName:
+          type: string
+        status:
+          type: string
+          enum: [active, disabled]
+    AuthorizePaymentRequest:
+      type: object
+      required: [paymentMethodId, fareEstimateId]
+      properties:
+        paymentMethodId:
+          type: string
+        fareEstimateId:
+          type: string
+    PaymentAuthorization:
+      type: object
+      required: [authorizationId, passengerId, fareEstimateId, amountCents, currency, status]
+      properties:
+        authorizationId:
+          type: string
+        passengerId:
+          type: string
+        fareEstimateId:
+          type: string
+        amountCents:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        status:
+          type: string
+          enum: [authorized, declined]
+    Ride:
+      type: object
+      required: [rideId, passengerId, fareEstimateId, paymentMethodId, status, paymentStatus]
+      properties:
+        rideId:
+          type: string
+        passengerId:
+          type: string
+        driverId:
+          type: string
+        fareEstimateId:
+          type: string
+        paymentMethodId:
+          type: string
+        paymentAuthorizationId:
+          type: string
+        status:
+          type: string
+          enum: [requested, accepted, started, completed, cancelled, matching_failed]
+        paymentStatus:
+          type: string
+          enum: [not_started, confirmation_pending, confirmed, failed]
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+    Coordinate:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: number
+          minimum: 50.213
+          maximum: 50.591
+          description: WGS84 latitude inside Kyiv city (see src/initial-state/geography-kyiv.json).
+        longitude:
+          type: number
+          minimum: 30.236
+          maximum: 30.826
+          description: WGS84 longitude inside Kyiv city.
+    AcceptedResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            correlationId:
+              type: string
+  responses:
+    Error:
+      description: Error response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

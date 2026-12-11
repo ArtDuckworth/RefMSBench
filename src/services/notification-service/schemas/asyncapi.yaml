@@ -1,0 +1,268 @@
+asyncapi: 3.0.0
+info:
+  title: notification-service AsyncAPI
+  version: 0.1.0
+servers:
+  localRabbit:
+    host: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+channels:
+  fare.estimated:
+    address: fare.estimated
+    messages:
+      FareEstimated:
+        $ref: "#/components/messages/FareEstimated"
+  ride.lifecycle:
+    address: ride.lifecycle
+    messages:
+      RideLifecycleEvent:
+        $ref: "#/components/messages/RideLifecycleEvent"
+  driver.assignment:
+    address: driver.assignment
+    messages:
+      DriverAssignmentEvent:
+        $ref: "#/components/messages/DriverAssignmentEvent"
+  payment.events:
+    address: payment.events
+    messages:
+      PaymentEvent:
+        $ref: "#/components/messages/PaymentEvent"
+  driver.offer.command:
+    address: driver.offer.command
+    messages:
+      DriverOfferCommand:
+        $ref: "#/components/messages/DriverOfferCommand"
+  driver.offer.result:
+    address: driver.offer.result
+    messages:
+      DriverOfferResult:
+        $ref: "#/components/messages/DriverOfferResult"
+operations:
+  consumeFareEstimated:
+    action: receive
+    channel:
+      $ref: "#/channels/fare.estimated"
+  consumeRideLifecycle:
+    action: receive
+    channel:
+      $ref: "#/channels/ride.lifecycle"
+  consumeDriverAssignment:
+    action: receive
+    channel:
+      $ref: "#/channels/driver.assignment"
+  consumePaymentEvents:
+    action: receive
+    channel:
+      $ref: "#/channels/payment.events"
+  consumeDriverOffer:
+    action: receive
+    channel:
+      $ref: "#/channels/driver.offer.command"
+  publishDriverOfferResult:
+    action: send
+    channel:
+      $ref: "#/channels/driver.offer.result"
+components:
+  messages:
+    FareEstimated:
+      headers:
+        $ref: "#/components/schemas/EventHeaders"
+      payload:
+        type: object
+        required: [fareEstimateId, passengerId, amountCents, currency, estimatedEtaSeconds]
+        properties:
+          fareEstimateId:
+            type: string
+          passengerId:
+            type: string
+          amountCents:
+            type: integer
+            minimum: 0
+          currency:
+            type: string
+            pattern: "^[A-Z]{3}$"
+          estimatedEtaSeconds:
+            type: integer
+            minimum: 0
+        additionalProperties: false
+      examples:
+        - name: fareEstimatedExample
+          payload:
+            fareEstimateId: fare_1001
+            passengerId: psg_1001
+            amountCents: 2450
+            currency: USD
+            estimatedEtaSeconds: 540
+    RideLifecycleEvent:
+      headers:
+        $ref: "#/components/schemas/EventHeaders"
+      payload:
+        type: object
+        required: [eventId, rideId, passengerId, eventType]
+        properties:
+          eventId:
+            type: string
+          rideId:
+            type: string
+          passengerId:
+            type: string
+          driverId:
+            type: string
+          reservationId:
+            type: string
+          eventType:
+            type: string
+            enum: [ride.requested, ride.accepted, ride.started, ride.completed, ride.cancelled, ride.rated]
+        additionalProperties: false
+      examples:
+        - name: rideCompletedEventExample
+          payload:
+            eventId: evt_ride_1001
+            rideId: ride_1001
+            passengerId: psg_1001
+            driverId: drv_1001
+            reservationId: rsv_1001
+            eventType: ride.completed
+    DriverAssignmentEvent:
+      headers:
+        $ref: "#/components/schemas/EventHeaders"
+      payload:
+        type: object
+        required: [eventId, rideId, driverId, eventType]
+        properties:
+          eventId:
+            type: string
+          rideId:
+            type: string
+          driverId:
+            type: string
+          eventType:
+            type: string
+            enum: [driver.reserved, driver.assigned]
+        additionalProperties: false
+      examples:
+        - name: driverAssignedEventExample
+          payload:
+            eventId: evt_driver_1001
+            eventType: driver.assigned
+            rideId: ride_1001
+            driverId: drv_1001
+    PaymentEvent:
+      headers:
+        $ref: "#/components/schemas/EventHeaders"
+      payload:
+        type: object
+        required: [eventId, passengerId, authorizationId, eventType]
+        properties:
+          eventId:
+            type: string
+          rideId:
+            type: string
+          passengerId:
+            type: string
+          authorizationId:
+            type: string
+          fareEstimateId:
+            type: string
+          eventType:
+            type: string
+            enum: [payment.authorized, payment.confirmed, payment.failed]
+        additionalProperties: false
+      examples:
+        - name: paymentConfirmedEventExample
+          payload:
+            eventId: evt_payment_1001
+            rideId: ride_1001
+            passengerId: psg_1001
+            authorizationId: auth_1001
+            eventType: payment.confirmed
+    DriverOfferCommand:
+      headers:
+        $ref: "#/components/schemas/CommandHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, driverId, expiresAt]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          driverId:
+            type: string
+          expiresAt:
+            type: string
+            format: date-time
+      examples:
+        - name: driverOfferCommandExample
+          payload:
+            commandId: cmd_offer_1001
+            rideId: ride_1001
+            driverId: drv_1001
+            expiresAt: "2026-07-12T12:02:00Z"
+    DriverOfferResult:
+      headers:
+        $ref: "#/components/schemas/CommandResponseHeaders"
+      payload:
+        type: object
+        required: [commandId, rideId, driverId, result]
+        properties:
+          commandId:
+            type: string
+          rideId:
+            type: string
+          driverId:
+            type: string
+          result:
+            type: string
+            enum: [accepted, declined, timeout]
+      examples:
+        - name: driverOfferResultExample
+          payload:
+            commandId: cmd_offer_1001
+            rideId: ride_1001
+            driverId: drv_1001
+            result: accepted
+  schemas:
+    CommandHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, command_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        command_id:
+          type: string
+    CommandResponseHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, command_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        command_id:
+          type: string
+    EventHeaders:
+      type: object
+      required: [traceparent, run_id, correlation_id, message_id, event_id]
+      properties:
+        traceparent:
+          type: string
+        run_id:
+          type: string
+        correlation_id:
+          type: string
+        message_id:
+          type: string
+        event_id:
+          type: string

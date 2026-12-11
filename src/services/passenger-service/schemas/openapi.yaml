@@ -1,0 +1,161 @@
+openapi: 3.1.0
+info:
+  title: passenger-service API
+  version: 0.1.0
+paths:
+  /passengers/{passengerId}:
+    get:
+      operationId: getPassenger
+      summary: Get passenger profile.
+      parameters:
+        - $ref: "#/components/parameters/PassengerId"
+      responses:
+        "200":
+          description: Passenger profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PassengerProfile"
+              example:
+                passengerId: psg_1001
+                displayName: Ada Rider
+                phoneNumber: "+15550101010"
+                status: active
+                preferences:
+                  defaultPickupNote: Front entrance
+                  accessibilityOptions: []
+                defaultPaymentMethodId: pm_1001
+        "404":
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updatePassenger
+      summary: Update passenger profile.
+      parameters:
+        - $ref: "#/components/parameters/PassengerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePassengerRequest"
+            example:
+              displayName: Ada Rider
+              phoneNumber: "+15550101010"
+              preferences:
+                defaultPickupNote: Front entrance
+                accessibilityOptions: []
+              defaultPaymentMethodId: pm_1001
+      responses:
+        "200":
+          description: Passenger profile updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PassengerProfile"
+              example:
+                passengerId: psg_1001
+                displayName: Ada Rider
+                phoneNumber: "+15550101010"
+                status: active
+        "400":
+          $ref: "#/components/responses/Error"
+  /passengers/{passengerId}/ride-context:
+    get:
+      operationId: getPassengerRideContext
+      summary: Get passenger data needed to request a ride.
+      parameters:
+        - $ref: "#/components/parameters/PassengerId"
+      responses:
+        "200":
+          description: Passenger ride context.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PassengerRideContext"
+              example:
+                passengerId: psg_1001
+                status: active
+                defaultPaymentMethodId: pm_1001
+                allowedToRequestRide: true
+        "404":
+          $ref: "#/components/responses/Error"
+components:
+  parameters:
+    PassengerId:
+      name: passengerId
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    UpdatePassengerRequest:
+      type: object
+      required: [displayName, phoneNumber]
+      properties:
+        displayName:
+          type: string
+        phoneNumber:
+          type: string
+        preferences:
+          $ref: "#/components/schemas/PassengerPreferences"
+        defaultPaymentMethodId:
+          type: string
+    PassengerProfile:
+      type: object
+      required: [passengerId, displayName, phoneNumber, status]
+      properties:
+        passengerId:
+          type: string
+        displayName:
+          type: string
+        phoneNumber:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended]
+        preferences:
+          $ref: "#/components/schemas/PassengerPreferences"
+        defaultPaymentMethodId:
+          type: string
+    PassengerPreferences:
+      type: object
+      properties:
+        defaultPickupNote:
+          type: string
+        accessibilityOptions:
+          type: array
+          items:
+            type: string
+    PassengerRideContext:
+      type: object
+      required: [passengerId, status, allowedToRequestRide]
+      properties:
+        passengerId:
+          type: string
+        status:
+          type: string
+        defaultPaymentMethodId:
+          type: string
+        allowedToRequestRide:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            correlationId:
+              type: string
+  responses:
+    Error:
+      description: Error response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

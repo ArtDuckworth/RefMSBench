@@ -1,0 +1,3 @@
+# Admission verifies the exact bytes listed in each version.json.
+evaluator/** text eol=lf
+reference/** text eol=lf

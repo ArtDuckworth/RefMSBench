@@ -1,0 +1,203 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-identity
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: postgres:16.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASSWORD
+              value: postgres
+          volumeMounts:
+            - name: sql
+              mountPath: /migrations
+              readOnly: true
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              until pg_isready -h postgres-identity -U postgres -d identity; do sleep 2; done
+              psql -h postgres-identity -U postgres -d identity --single-transaction -v ON_ERROR_STOP=1 -f /migrations/identity.sql
+      volumes:
+        - name: sql
+          configMap:
+            name: sql-migrations
+            items:
+              - key: identity.sql
+                path: identity.sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-fare
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: postgres:16.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASSWORD
+              value: postgres
+          volumeMounts:
+            - name: sql
+              mountPath: /migrations
+              readOnly: true
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              until pg_isready -h postgres-fare -U postgres -d fare; do sleep 2; done
+              psql -h postgres-fare -U postgres -d fare --single-transaction -v ON_ERROR_STOP=1 -f /migrations/fare.sql
+      volumes:
+        - name: sql
+          configMap:
+            name: sql-migrations
+            items:
+              - key: fare.sql
+                path: fare.sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-ride
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: postgres:16.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASSWORD
+              value: postgres
+          volumeMounts:
+            - name: sql
+              mountPath: /migrations
+              readOnly: true
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              until pg_isready -h postgres-ride -U postgres -d ride; do sleep 2; done
+              psql -h postgres-ride -U postgres -d ride --single-transaction -v ON_ERROR_STOP=1 -f /migrations/ride.sql
+      volumes:
+        - name: sql
+          configMap:
+            name: sql-migrations
+            items:
+              - key: ride.sql
+                path: ride.sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-payment
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: postgres:16.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASSWORD
+              value: postgres
+          volumeMounts:
+            - name: sql
+              mountPath: /migrations
+              readOnly: true
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              until pg_isready -h postgres-payment -U postgres -d payment; do sleep 2; done
+              psql -h postgres-payment -U postgres -d payment --single-transaction -v ON_ERROR_STOP=1 -f /migrations/payment.sql
+      volumes:
+        - name: sql
+          configMap:
+            name: sql-migrations
+            items:
+              - key: payment.sql
+                path: payment.sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-passenger
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: mysql:8.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MYSQL_PWD
+              value: mysql
+          volumeMounts:
+            - name: sql
+              mountPath: /migrations
+              readOnly: true
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              until mysqladmin ping -h mysql-passenger -uroot --silent; do sleep 2; done
+              mysql --protocol=TCP -h mysql-passenger -uroot passenger < /migrations/passenger.sql
+      volumes:
+        - name: sql
+          configMap:
+            name: sql-migrations
+            items:
+              - key: passenger.sql
+                path: passenger.sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-driver
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: mysql:8.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MYSQL_PWD
+              value: mysql
+          volumeMounts:
+            - name: sql
+              mountPath: /migrations
+              readOnly: true
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              until mysqladmin ping -h mysql-driver -uroot --silent; do sleep 2; done
+              mysql --protocol=TCP -h mysql-driver -uroot driver < /migrations/driver.sql
+      volumes:
+        - name: sql
+          configMap:
+            name: sql-migrations
+            items:
+              - key: driver.sql
+                path: driver.sql

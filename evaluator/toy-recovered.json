@@ -1,0 +1,15 @@
+{
+  "formatVersion": "1.0",
+  "tool": "toy",
+  "services": [
+    "alpha",
+    "beta"
+  ],
+  "edges": [
+    {
+      "source": "alpha",
+      "target": "beta",
+      "type": "rest"
+    }
+  ]
+}

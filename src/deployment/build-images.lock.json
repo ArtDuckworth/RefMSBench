@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "images": {
+    "node:24.18.0-slim": "sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d",
+    "golang:1.26.5": "sha256:705e964a93a2fd2e75c7d59bb7d781b57e30f12293ffde5175c69229e18fb678",
+    "mcr.microsoft.com/dotnet/sdk:10.0": "sha256:35d40304542c8689331f8cab17c65926cdf48fe711e289321d71924b230a7d29",
+    "mcr.microsoft.com/dotnet/aspnet:10.0": "sha256:2d584d8147faddb0d678c5748d47953e5b8e18621ed4fb7049a91381d9d7746f",
+    "gcr.io/distroless/static-debian12:nonroot": "sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab",
+    "nginx:1.27-alpine": "sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10"
+  }
+}

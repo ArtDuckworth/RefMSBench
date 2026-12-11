@@ -1,0 +1,14 @@
+{
+  "name": "api-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RefMSBench api-gateway. JWT validation, routing, and correlation IDs over node:http.",
+  "type": "module",
+  "engines": {
+    "node": "24.18.0"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test"
+  }
+}

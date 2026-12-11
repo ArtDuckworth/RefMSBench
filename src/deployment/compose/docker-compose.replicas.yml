@@ -1,0 +1,10 @@
+# NFR-13: a second fare-service task behind the same Compose DNS name.
+# Host ports 18085/19085/19185 avoid colliding with ride-service 8086/9086.
+# Gateway still calls fare-service:8085 on the compose network.
+# service.instance.id is the container hostname (unique per replica).
+services:
+  fare-service:
+    ports: !override
+      - "18085-18086:8085"
+      - "19085-19086:9085"
+      - "19185-19186:9185"
